@@ -17,6 +17,7 @@ import { isBlueskyApiUrl, isBlueskyFeedUrl, fetchBlueskySearch, fetchBlueskyFeed
 import { isGithubStarsUrl, fetchGithubStarredReleases } from '../../feeds/sources/github-releases.js'
 import { isGithubTrendingUrl, fetchGithubTrending } from '../../feeds/sources/github-trending.js'
 import { isDiscordChannelUrl, fetchDiscordChannel } from '../../feeds/sources/discord-channel.js'
+import { fetchRedditFeedItems } from '../reddit.js'
 import { type FetchRssResult, type RssItem, RateLimitError } from './types.js'
 import { cleanItems, parseRssXml } from './parse.js'
 
@@ -110,6 +111,22 @@ export async function fetchAndParseRss(feed: Feed, opts?: { skipCache?: boolean 
             : await fetchBlueskySearch(rssUrl)
     return {
       items: cleanItems(items),
+      notModified: false,
+      etag: null,
+      lastModified: null,
+      contentHash: null,
+      httpCacheSeconds: null,
+      rssTtlSeconds: null,
+    }
+  }
+
+  // Reddit feeds: read the listing through oauth.reddit.com, which is spared
+  // the rate limits and IP blocks of the anonymous .rss endpoint. Falls
+  // through to the RSS fetch below when OAuth gives no listing.
+  const redditItems = await fetchRedditFeedItems(rssUrl)
+  if (redditItems) {
+    return {
+      items: cleanItems(redditItems),
       notModified: false,
       etag: null,
       lastModified: null,

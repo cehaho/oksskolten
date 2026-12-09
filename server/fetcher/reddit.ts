@@ -3,6 +3,7 @@ import { redditImageLinksToMarkdown } from '../../shared/reddit-images.js'
 import { fetchViaFlareSolverr } from './flaresolverr.js'
 import { markdownToExcerpt } from './markdown-utils.js'
 import { logger } from '../logger.js'
+import type { RssItem } from './rss/types.js'
 
 const log = logger.child('reddit')
 
@@ -208,21 +209,23 @@ export function _resetRedditOauthForTests(): void {
 }
 
 /**
- * Fetch a Reddit JSON document. Attempt ladder: default UA, then a browser
- * UA, then old.reddit.com, then FlareSolverr (when configured) for IPs
- * Reddit blocks outright.
+ * Fetch a Reddit JSON document from oauth.reddit.com, which is not subject to
+ * the IP reputation blocks and rate limits of the anonymous endpoints. Tries
+ * the registered app first (REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET), then
+ * the anonymous Android-app session (Redlib's technique: no account and no
+ * registered app). Returns null when neither gets an answer.
  */
-export async function fetchRedditJson(jsonUrl: string, requestLog: RedditLogger = log): Promise<RedditListing[] | null> {
-  // Preferred path: the official OAuth API when credentials are configured
+async function fetchRedditOauthJson(jsonUrl: string, requestLog: RedditLogger): Promise<unknown | null> {
+  const oauthUrl = jsonUrl.replace('https://www.reddit.com/', 'https://oauth.reddit.com/')
+
   const token = await getOauthToken(requestLog)
   if (token) {
     try {
-      const oauthUrl = jsonUrl.replace('https://www.reddit.com/', 'https://oauth.reddit.com/')
       const res = await fetch(oauthUrl, {
         headers: { Authorization: `Bearer ${token}`, 'User-Agent': OAUTH_USER_AGENT, Accept: 'application/json' },
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       })
-      if (res.ok) return await res.json() as RedditListing[]
+      if (res.ok) return await res.json()
       requestLog.warn(`reddit oauth responded ${res.status} for ${oauthUrl}`)
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
@@ -230,13 +233,9 @@ export async function fetchRedditJson(jsonUrl: string, requestLog: RedditLogger 
     }
   }
 
-  // Anonymous Android-app OAuth (Redlib's technique): no account, no
-  // registered app, and oauth.reddit.com bypasses the anonymous-endpoint
-  // IP blocks that reject www.reddit.com/.json requests.
   const android = await getAndroidSession(requestLog)
   if (android) {
     try {
-      const oauthUrl = jsonUrl.replace('https://www.reddit.com/', 'https://oauth.reddit.com/')
       const res = await fetch(oauthUrl, {
         headers: {
           Authorization: `Bearer ${android.token}`,
@@ -249,13 +248,92 @@ export async function fetchRedditJson(jsonUrl: string, requestLog: RedditLogger 
         },
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       })
-      if (res.ok) return await res.json() as RedditListing[]
+      if (res.ok) return await res.json()
       requestLog.warn(`reddit android-app oauth responded ${res.status} for ${oauthUrl}`)
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       requestLog.warn(`reddit android-app oauth fetch failed: ${msg}`)
     }
   }
+
+  return null
+}
+
+/**
+ * Map a Reddit feed URL (subreddit, multireddit, user or search `.rss`) to the
+ * JSON listing that holds the same posts, or null when the URL is not a
+ * Reddit post feed. Comment feeds are left to RSS: their JSON is a different
+ * shape and their entries are comments, not posts.
+ */
+export function redditFeedJsonUrl(rssUrl: string): string | null {
+  let parsed: URL
+  try {
+    parsed = new URL(rssUrl)
+  } catch {
+    return null
+  }
+  const host = parsed.hostname.replace(/^(www|old|new)\./, '')
+  if (host !== 'reddit.com') return null
+  if (!/\.rss$/.test(parsed.pathname)) return null
+  if (/\/comments(\/|\.rss$)/.test(parsed.pathname)) return null
+  const path = parsed.pathname.replace(/\/?\.rss$/, '')
+  const params = new URLSearchParams(parsed.search)
+  params.set('raw_json', '1')
+  return `https://www.reddit.com${path || '/'}.json?${params.toString()}`
+}
+
+interface RedditFeedPost {
+  name?: unknown
+  title?: unknown
+  permalink?: unknown
+  created_utc?: unknown
+  selftext_html?: unknown
+}
+
+/**
+ * Fetch the posts of a Reddit feed through oauth.reddit.com instead of the
+ * anonymous `.rss` endpoint, which Reddit rate-limits and blocks for many
+ * server IPs. Items carry the same link and identifier (`t3_…`) as the Atom
+ * entries, so switching between the two paths creates no duplicates.
+ * Returns null when the URL is not a Reddit post feed or OAuth gives no
+ * listing; the caller then falls back to the RSS endpoint.
+ */
+export async function fetchRedditFeedItems(rssUrl: string, requestLog: RedditLogger = log): Promise<RssItem[] | null> {
+  const jsonUrl = redditFeedJsonUrl(rssUrl)
+  if (!jsonUrl) return null
+
+  const payload = await fetchRedditOauthJson(jsonUrl, requestLog) as RedditListing | null
+  const children = payload?.data?.children
+  if (!Array.isArray(children)) return null
+
+  const items: RssItem[] = []
+  for (const child of children as Array<{ kind?: unknown; data?: RedditFeedPost }>) {
+    const post = child?.data
+    if (child?.kind !== 't3' || !post) continue
+    if (typeof post.permalink !== 'string' || !post.permalink.startsWith('/')) continue
+    const created = typeof post.created_utc === 'number' ? new Date(post.created_utc * 1000) : null
+    items.push({
+      title: typeof post.title === 'string' && post.title.trim() ? post.title : 'Untitled',
+      url: `https://www.reddit.com${post.permalink}`,
+      published_at: created && !isNaN(created.getTime()) ? created.toISOString() : null,
+      ...(typeof post.selftext_html === 'string' && post.selftext_html ? { excerpt: post.selftext_html } : {}),
+      ...(typeof post.name === 'string' && post.name ? { guid: post.name } : {}),
+    })
+  }
+  return items
+}
+
+/**
+ * Fetch a Reddit JSON document. Attempt ladder: default UA, then a browser
+ * UA, then old.reddit.com, then FlareSolverr (when configured) for IPs
+ * Reddit blocks outright.
+ */
+export async function fetchRedditJson(jsonUrl: string, requestLog: RedditLogger = log): Promise<RedditListing[] | null> {
+  // Preferred path: oauth.reddit.com (registered app, then the anonymous
+  // Android-app session), which bypasses the anonymous-endpoint IP blocks
+  // that reject www.reddit.com/.json requests.
+  const viaOauth = await fetchRedditOauthJson(jsonUrl, requestLog)
+  if (viaOauth) return viaOauth as RedditListing[]
 
   // A logged-in session cookie (REDDIT_COOKIE) lets requests through IP
   // reputation blocks that reject anonymous traffic while accepting

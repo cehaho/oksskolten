@@ -24,6 +24,12 @@ vi.mock('../../feeds/sources/discord-channel.js', async (importOriginal) => {
   return { ...real, fetchDiscordChannel: (url: string) => mockFetchDiscordChannel(url) }
 })
 
+const mockFetchRedditFeedItems = vi.fn()
+vi.mock('../reddit.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../reddit.js')>()
+  return { ...real, fetchRedditFeedItems: (url: string) => mockFetchRedditFeedItems(url) }
+})
+
 // Controllable feedsmith mock — set feedsmithShouldFail = true to force fast-xml-parser fallback
 let feedsmithShouldFail = false
 vi.mock('feedsmith', async (importOriginal) => {
@@ -140,7 +146,36 @@ describe('fetchAndParseRss', () => {
     mockSafeFetch.mockReset()
     mockFetchGithubTrending.mockReset()
     mockFetchDiscordChannel.mockReset()
+    mockFetchRedditFeedItems.mockReset()
+    mockFetchRedditFeedItems.mockResolvedValue(null)
     feedsmithShouldFail = false
+  })
+
+  it('reads a Reddit feed through OAuth instead of the .rss endpoint', async () => {
+    const rssUrl = 'https://www.reddit.com/r/ollama/new/.rss'
+    mockFetchRedditFeedItems.mockResolvedValue([
+      { title: 'First', url: 'https://www.reddit.com/r/ollama/comments/abc/first/', published_at: '2024-01-01T00:00:00.000Z', guid: 't3_abc' },
+    ])
+
+    const { items, notModified } = await fetchAndParseRss({
+      id: 1, name: 'ollama', url: 'https://www.reddit.com/r/ollama/', rss_url: rssUrl,
+    } as any)
+
+    expect(mockFetchRedditFeedItems).toHaveBeenCalledWith(rssUrl)
+    expect(mockSafeFetch).not.toHaveBeenCalled()
+    expect(notModified).toBe(false)
+    expect(items).toEqual([
+      { title: 'First', url: 'https://www.reddit.com/r/ollama/comments/abc/first/', published_at: '2024-01-01T00:00:00.000Z', guid: 't3_abc' },
+    ])
+  })
+
+  it('falls back to the .rss endpoint when OAuth gives no Reddit listing', async () => {
+    mockSafeFetch.mockResolvedValue(mockResponse('', false, 429))
+
+    await expect(fetchAndParseRss({
+      id: 1, name: 'ollama', url: 'https://www.reddit.com/r/ollama/', rss_url: 'https://www.reddit.com/r/ollama/new/.rss',
+    } as any)).rejects.toThrow(RateLimitError)
+    expect(mockSafeFetch).toHaveBeenCalled()
   })
 
   it('reads a GitHub trending feed from the page instead of an RSS endpoint', async () => {

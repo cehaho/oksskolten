@@ -6,7 +6,7 @@ vi.mock('./flaresolverr.js', () => ({
   fetchViaFlareSolverr: (url: string) => mockFlareSolverr(url),
 }))
 
-import { fetchRedditPostContent, fetchRedditJson, redditJsonUrl, isRemovedRedditPost, redditImageLinksToMarkdown, _resetRedditOauthForTests } from './reddit.js'
+import { fetchRedditPostContent, fetchRedditJson, fetchRedditFeedItems, redditFeedJsonUrl, redditJsonUrl, isRemovedRedditPost, redditImageLinksToMarkdown, _resetRedditOauthForTests } from './reddit.js'
 
 const mockFetch = vi.fn()
 
@@ -299,6 +299,87 @@ describe('fetchRedditJson via OAuth', () => {
 
     const payload = await fetchRedditJson(jsonUrl)
     expect(payload).toEqual([{ data: { children: [] } }])
+  })
+})
+
+describe('redditFeedJsonUrl', () => {
+  it('maps post feeds to their JSON listing', () => {
+    expect(redditFeedJsonUrl('https://www.reddit.com/r/ollama/new/.rss')).toBe('https://www.reddit.com/r/ollama/new.json?raw_json=1')
+    expect(redditFeedJsonUrl('https://old.reddit.com/r/ollama.rss')).toBe('https://www.reddit.com/r/ollama.json?raw_json=1')
+    expect(redditFeedJsonUrl('https://www.reddit.com/user/me/m/multi/new/.rss?limit=50')).toBe('https://www.reddit.com/user/me/m/multi/new.json?limit=50&raw_json=1')
+    expect(redditFeedJsonUrl('https://www.reddit.com/.rss')).toBe('https://www.reddit.com/.json?raw_json=1')
+  })
+
+  it('keeps the query of a search feed', () => {
+    expect(redditFeedJsonUrl('https://www.reddit.com/search.rss?q=%22text-to-CAD%22+OR+%22AI+CAD%22&sort=new'))
+      .toBe('https://www.reddit.com/search.json?q=%22text-to-CAD%22+OR+%22AI+CAD%22&sort=new&raw_json=1')
+  })
+
+  it('returns null for comment feeds and non-feed URLs', () => {
+    expect(redditFeedJsonUrl('https://www.reddit.com/r/ollama/comments/abc/post/.rss')).toBeNull()
+    expect(redditFeedJsonUrl('https://www.reddit.com/r/ollama/comments.rss')).toBeNull()
+    expect(redditFeedJsonUrl('https://www.reddit.com/r/ollama/new/')).toBeNull()
+    expect(redditFeedJsonUrl('https://example.com/feed.rss')).toBeNull()
+    expect(redditFeedJsonUrl('not a url')).toBeNull()
+  })
+})
+
+describe('fetchRedditFeedItems', () => {
+  const rssUrl = 'https://www.reddit.com/r/ollama/new/.rss'
+  const listing = {
+    kind: 'Listing',
+    data: {
+      children: [
+        { kind: 't3', data: { name: 't3_abc', title: 'First', permalink: '/r/ollama/comments/abc/first/', created_utc: 1704067200, selftext_html: '<p>Body</p>' } },
+        { kind: 't3', data: { name: 't3_def', title: 'Link post', permalink: '/r/ollama/comments/def/link_post/', created_utc: 1704153600, selftext_html: null } },
+        { kind: 't1', data: { name: 't1_zzz', permalink: '/r/ollama/comments/abc/first/zzz/' } },
+      ],
+    },
+  }
+
+  function mockOauth(listingResponse: unknown) {
+    mockFetch.mockImplementation((url: string) => {
+      if (String(url).includes('/api/v1/access_token')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ access_token: 'tok', expires_in: 3600 }) })
+      }
+      if (String(url).startsWith('https://oauth.reddit.com/')) return Promise.resolve(listingResponse)
+      return Promise.resolve({ ok: false, status: 403 })
+    })
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('REDDIT_CLIENT_ID', 'client-id')
+    vi.stubEnv('REDDIT_CLIENT_SECRET', 'client-secret')
+  })
+
+  it('builds items matching the Atom entries from the OAuth listing', async () => {
+    mockOauth({ ok: true, json: () => Promise.resolve(listing) })
+
+    const items = await fetchRedditFeedItems(rssUrl)
+    expect(items).toEqual([
+      { title: 'First', url: 'https://www.reddit.com/r/ollama/comments/abc/first/', published_at: '2024-01-01T00:00:00.000Z', excerpt: '<p>Body</p>', guid: 't3_abc' },
+      { title: 'Link post', url: 'https://www.reddit.com/r/ollama/comments/def/link_post/', published_at: '2024-01-02T00:00:00.000Z', guid: 't3_def' },
+    ])
+    expect(mockFetch.mock.calls.some(c => c[0] === 'https://oauth.reddit.com/r/ollama/new.json?raw_json=1')).toBe(true)
+    // The anonymous endpoints are never queried: the caller owns the RSS fallback
+    expect(mockFetch.mock.calls.filter(c => String(c[0]).startsWith('https://www.reddit.com/r/'))).toHaveLength(0)
+  })
+
+  it('returns an empty list for an empty listing', async () => {
+    mockOauth({ ok: true, json: () => Promise.resolve({ kind: 'Listing', data: { children: [] } }) })
+    expect(await fetchRedditFeedItems(rssUrl)).toEqual([])
+  })
+
+  it('returns null when OAuth refuses the listing', async () => {
+    vi.stubEnv('REDDIT_CLIENT_ID', '')
+    vi.stubEnv('REDDIT_CLIENT_SECRET', '')
+    mockFetch.mockResolvedValue({ ok: false, status: 429 })
+    expect(await fetchRedditFeedItems(rssUrl)).toBeNull()
+  })
+
+  it('returns null without any request for a non-Reddit feed', async () => {
+    expect(await fetchRedditFeedItems('https://example.com/feed.rss')).toBeNull()
+    expect(mockFetch).not.toHaveBeenCalled()
   })
 })
 
