@@ -99,3 +99,33 @@ describe.each([
     expect(items[0].url).toBe('https://example.com/plain')
   })
 })
+
+describe('parseRssXml content', () => {
+  beforeEach(() => {
+    feedsmithShouldFail = false
+  })
+
+  const RSS_CONTENT_ENCODED = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Blog</title>
+    <item>
+      <title>Post</title>
+      <link>https://example.com/post</link>
+      <description><![CDATA[Short teaser]]></description>
+      <content:encoded><![CDATA[<p>The full body of the post.</p>]]></content:encoded>
+    </item>
+  </channel>
+</rss>`
+
+  it('prefers <content:encoded> over <description>', async () => {
+    const [item] = await parseRssXml(RSS_CONTENT_ENCODED)
+    expect(item.excerpt).toBe('<p>The full body of the post.</p>')
+  })
+
+  it('prefers <content:encoded> over <description> in the fallback parser', async () => {
+    feedsmithShouldFail = true
+    const [item] = await parseRssXml(RSS_CONTENT_ENCODED)
+    expect(item.excerpt).toBe('<p>The full body of the post.</p>')
+  })
+})

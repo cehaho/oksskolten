@@ -6,7 +6,7 @@ vi.mock('./flaresolverr.js', () => ({
   fetchViaFlareSolverr: (url: string) => mockFlareSolverr(url),
 }))
 
-import { fetchRedditPostContent, fetchRedditJson, fetchRedditFeedItems, redditFeedJsonUrl, redditJsonUrl, isRemovedRedditPost, redditImageLinksToMarkdown, _resetRedditOauthForTests } from './reddit.js'
+import { fetchRedditPostContent, fetchRedditJson, fetchRedditFeedItems, redditFeedJsonUrl, redlibFeedUrl, redditJsonUrl, isRemovedRedditPost, redditImageLinksToMarkdown, _resetRedditOauthForTests } from './reddit.js'
 
 const mockFetch = vi.fn()
 
@@ -412,6 +412,100 @@ describe('fetchRedditFeedItems', () => {
   it('returns null without any request for a non-Reddit feed', async () => {
     expect(await fetchRedditFeedItems('https://example.com/feed.rss')).toBeNull()
     expect(mockFetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('redlibFeedUrl', () => {
+  it('returns null when no instance is configured', () => {
+    expect(redlibFeedUrl('https://www.reddit.com/r/ollama/new/.rss')).toBeNull()
+  })
+
+  it('maps Reddit feeds to the same feed on the instance', () => {
+    vi.stubEnv('REDLIB_URL', 'http://127.0.0.1:8082/')
+    expect(redlibFeedUrl('https://www.reddit.com/r/ollama/new/.rss')).toBe('http://127.0.0.1:8082/r/ollama/new.rss')
+    expect(redlibFeedUrl('https://www.reddit.com/r/a+b+c/new/.rss')).toBe('http://127.0.0.1:8082/r/a+b+c/new.rss')
+    expect(redlibFeedUrl('https://www.reddit.com/search/.rss?q=%22text-to-CAD%22+OR+%22AI+CAD%22&type=link'))
+      .toBe('http://127.0.0.1:8082/search.rss?q=%22text-to-CAD%22+OR+%22AI+CAD%22&type=link')
+  })
+
+  it('returns null for the front page, comment feeds and other sites', () => {
+    vi.stubEnv('REDLIB_URL', 'http://127.0.0.1:8082')
+    expect(redlibFeedUrl('https://www.reddit.com/.rss')).toBeNull()
+    expect(redlibFeedUrl('https://www.reddit.com/r/ollama/comments/abc/post/.rss')).toBeNull()
+    expect(redlibFeedUrl('https://example.com/feed.rss')).toBeNull()
+  })
+})
+
+describe('fetchRedditFeedItems via Redlib', () => {
+  const rssUrl = 'https://www.reddit.com/r/ollama/new/.rss'
+  const REDLIB_RSS = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>r/ollama</title><link>/r/ollama</link><description>d</description>
+<item><title>Text post</title><link>/r/ollama/comments/1abc/text_post/</link><description><![CDATA[<a href='/r/ollama/comments/1abc/text_post/'>Comments</a>]]></description><author>me</author><guid>/r/ollama/comments/1abc/text_post/</guid><pubDate>Wed, 9 Dec 2026 15:01:40 +0000</pubDate><content:encoded><![CDATA[<div class="md"><p>See <a href="/r/ollama">r/ollama</a> and <img src="/img/pic.png"> and <a href="https://example.com/x">x</a></p></div>]]></content:encoded></item>
+<item><title>Link post</title><link>/r/ollama/comments/2def/link_post/</link><description><![CDATA[<a href='/r/ollama/comments/2def/link_post/'>Comments</a>]]></description><guid>/r/ollama/comments/2def/link_post/</guid><pubDate>Wed, 9 Dec 2026 16:00:00 +0000</pubDate></item>
+<item><title>Not a post</title><link>/r/ollama/wiki/index</link><guid>/r/ollama/wiki/index</guid></item>
+</channel></rss>`
+
+  beforeEach(() => {
+    vi.stubEnv('REDLIB_URL', 'http://127.0.0.1:8082')
+  })
+
+  it('maps Redlib entries back to Reddit links and identifiers', async () => {
+    mockFetch.mockResolvedValue({ ok: true, text: () => Promise.resolve(REDLIB_RSS) })
+
+    const items = await fetchRedditFeedItems(rssUrl)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(mockFetch.mock.calls[0][0]).toBe('http://127.0.0.1:8082/r/ollama/new.rss')
+    expect(items).toEqual([
+      {
+        title: 'Text post',
+        url: 'https://www.reddit.com/r/ollama/comments/1abc/text_post/',
+        published_at: '2026-12-09T15:01:40.000Z',
+        excerpt: '<div class="md"><p>See <a href="https://www.reddit.com/r/ollama">r/ollama</a> and <img src="https://i.redd.it/pic.png"> and <a href="https://example.com/x">x</a></p></div>',
+        guid: 't3_1abc',
+      },
+      {
+        title: 'Link post',
+        url: 'https://www.reddit.com/r/ollama/comments/2def/link_post/',
+        published_at: '2026-12-09T16:00:00.000Z',
+        guid: 't3_2def',
+      },
+    ])
+  })
+
+  it('returns an empty list for a feed without entries', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      text: () => Promise.resolve('<?xml version="1.0"?><rss version="2.0"><channel><title>search</title></channel></rss>'),
+    })
+    expect(await fetchRedditFeedItems(rssUrl)).toEqual([])
+  })
+
+  it('falls back to the other paths when Redlib fails', async () => {
+    vi.stubEnv('REDDIT_COOKIE', 'reddit_session=abc')
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      if (String(url).startsWith('http://127.0.0.1:8082/')) return Promise.resolve({ ok: false, status: 502 })
+      const headers = init?.headers as Record<string, string>
+      if (url === 'https://www.reddit.com/r/ollama/new.json?raw_json=1' && headers.Cookie) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ data: { children: [{ kind: 't3', data: { name: 't3_abc', title: 'First', permalink: '/r/ollama/comments/abc/first/', created_utc: 1704067200 } }] } }),
+        })
+      }
+      return Promise.resolve({ ok: false, status: 403 })
+    })
+
+    const items = await fetchRedditFeedItems(rssUrl)
+    expect(items?.map(i => i.guid)).toEqual(['t3_abc'])
+  })
+
+  it('returns null when Redlib answers with something that is not a feed', async () => {
+    mockFetch.mockImplementation((url: string) => {
+      if (String(url).startsWith('http://127.0.0.1:8082/')) {
+        return Promise.resolve({ ok: true, text: () => Promise.resolve('<html><body>Reddit refused this request</body></html>') })
+      }
+      return Promise.resolve({ ok: false, status: 403 })
+    })
+    expect(await fetchRedditFeedItems(rssUrl)).toBeNull()
   })
 })
 

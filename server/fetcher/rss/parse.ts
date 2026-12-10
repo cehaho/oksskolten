@@ -58,7 +58,10 @@ export async function parseRssXml(xml: string): Promise<RssItem[]> {
               url = alt?.href || links[0]?.href
             }
           }
-          const rawExcerpt = item.content_encoded || item['content:encoded'] || item.content || item.description || item.summary
+          // feedsmith nests RSS `<content:encoded>` under the namespace: `content.encoded`
+          const namespaced = (item.content as Record<string, unknown> | undefined)?.encoded
+          const contentEncoded = typeof namespaced === 'string' && namespaced ? namespaced : undefined
+          const rawExcerpt = contentEncoded || item.content_encoded || item['content:encoded'] || item.content || item.description || item.summary
           const excerpt = typeof rawExcerpt === 'string' ? rawExcerpt : (rawExcerpt && typeof rawExcerpt === 'object' && 'value' in rawExcerpt ? String((rawExcerpt as Record<string, unknown>).value) : undefined)
           const guid = readGuid(item.guid ?? item.id ?? (item.rdf as Record<string, unknown>)?.about)
           return {
