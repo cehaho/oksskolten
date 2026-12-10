@@ -23,7 +23,7 @@
     "bench:notjev": "tsx --env-file-if-exists=.env server/bench/notjev/run.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.78.0",
+    "@anthropic-ai/sdk": "^1.17.0",
     "@fastify/cookie": "^11.1.2",
     "@fastify/jwt": "^10.0.0",
     "@fastify/multipart": "^10.1.9",
@@ -31,7 +31,7 @@
     "@fastify/static": "^11.0.0",
     "@fontsource/noto-sans": "^5.2.10",
     "@fontsource/noto-sans-jp": "^5.2.9",
-    "@google/genai": "^1.43.0",
+    "@google/genai": "^3.7.0",
     "@modelcontextprotocol/sdk": "^1.27.1",
     "@mozilla/readability": "^0.6.0",
     "@radix-ui/react-alert-dialog": "^1.1.15",
@@ -64,7 +64,7 @@
     "minidenticons": "^4.2.1",
     "node-cron": "^4.6.0",
     "notjev": "^0.2.0",
-    "openai": "^6.25.0",
+    "openai": "^7.69.0",
     "piscina": "^5.1.4",
     "react-simple-code-editor": "^0.14.1",
     "sonner": "^2.0.7",
