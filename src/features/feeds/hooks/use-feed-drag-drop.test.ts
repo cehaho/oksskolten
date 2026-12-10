@@ -56,7 +56,6 @@ function makeDragEvent(overrides: Partial<Record<string, unknown>> = {}): React.
 
 describe('useFeedDragDrop', () => {
   const feeds = [makeFeed({ id: 1, category_id: null }), makeFeed({ id: 2, category_id: 3 })]
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mutateFeeds: any
 
   beforeEach(() => {

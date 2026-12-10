@@ -87,7 +87,6 @@ vi.mock('./tools.js', async () => {
 
 import { type ChatSSEEvent } from './adapter.js'
 import { runAnthropicTurn } from './adapter-anthropic.js'
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { anthropic, _createMockStream, _resetCallCount } = await import('../providers/llm/anthropic.js') as any
 import { executeTool } from './tools.js'
 
