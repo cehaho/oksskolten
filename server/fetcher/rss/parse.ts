@@ -24,6 +24,20 @@ function readGuid(raw: unknown): string | undefined {
   return trimmed || undefined
 }
 
+/**
+ * Read a text field of a parsed entry. feedsmith hands Atom text constructs
+ * (`<title>`, `<summary>`, `<content>`) over as `{ value, type }` and plain
+ * RSS elements as bare strings.
+ */
+export function feedText(raw: unknown): string | undefined {
+  if (typeof raw === 'string') return raw || undefined
+  if (raw && typeof raw === 'object' && 'value' in raw) {
+    const value = (raw as Record<string, unknown>).value
+    return value === undefined || value === null ? undefined : String(value) || undefined
+  }
+  return undefined
+}
+
 export function cleanItems(items: RssItem[]): RssItem[] {
   return items
     .filter(item => !RSS_BRIDGE_ERROR_RE.test(item.title))
@@ -61,14 +75,16 @@ export async function parseRssXml(xml: string): Promise<RssItem[]> {
           // feedsmith nests RSS `<content:encoded>` under the namespace: `content.encoded`
           const namespaced = (item.content as Record<string, unknown> | undefined)?.encoded
           const contentEncoded = typeof namespaced === 'string' && namespaced ? namespaced : undefined
-          const rawExcerpt = contentEncoded || item.content_encoded || item['content:encoded'] || item.content || item.description || item.summary
-          const excerpt = typeof rawExcerpt === 'string' ? rawExcerpt : (rawExcerpt && typeof rawExcerpt === 'object' && 'value' in rawExcerpt ? String((rawExcerpt as Record<string, unknown>).value) : undefined)
+          const excerpt = [contentEncoded, item.content_encoded, item['content:encoded'], item.content, item.description, item.summary]
+            .map(feedText)
+            .find(Boolean)
           const guid = readGuid(item.guid ?? item.id ?? (item.rdf as Record<string, unknown>)?.about)
+          const dc = item.dc as { date?: string; dates?: string[] } | undefined
           return {
-            title: (item.title as string) || 'Untitled',
+            title: feedText(item.title) || 'Untitled',
             url: (url || item.id) as string,
             published_at: normalizeDate(
-              (item.published || item.updated || item.date || item.pubDate || (item.dc as Record<string, unknown>)?.date) as string | undefined,
+              (item.published || item.updated || item.date || item.pubDate || dc?.date || dc?.dates?.[0]) as string | undefined,
             ),
             ...(excerpt ? { excerpt } : {}),
             ...(guid ? { guid } : {}),

@@ -319,7 +319,7 @@ async function shutdown(signal: string) {
   app.log.info(`${signal} received, shutting down gracefully…`)
 
   // 1. Stop cron — prevent new jobs from starting
-  for (const task of cronTasks) task.stop()
+  await Promise.all(cronTasks.map(task => task.stop()))
 
   // 2. Close Fastify — stop accepting new requests, finish in-flight ones
   await app.close()

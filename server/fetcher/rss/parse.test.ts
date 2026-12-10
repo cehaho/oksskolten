@@ -123,6 +123,26 @@ describe('parseRssXml content', () => {
     expect(item.excerpt).toBe('<p>The full body of the post.</p>')
   })
 
+  it('reads Atom text constructs and falls back to <summary>', async () => {
+    const [full, summaryOnly] = await parseRssXml(`<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title><id>urn:blog</id><updated>2024-01-01T00:00:00Z</updated>
+<entry><title type="text">First</title><link rel="alternate" href="https://example.com/a"/><id>urn:a</id><updated>2024-01-02T00:00:00Z</updated><content type="html">&lt;p&gt;Body&lt;/p&gt;</content><summary>Teaser</summary></entry>
+<entry><title>Second</title><link href="https://example.com/b"/><id>urn:b</id><updated>2024-01-03T00:00:00Z</updated><summary>Only a teaser</summary></entry>
+</feed>`)
+    expect(full.title).toBe('First')
+    expect(full.excerpt).toBe('<p>Body</p>')
+    expect(summaryOnly.title).toBe('Second')
+    expect(summaryOnly.excerpt).toBe('Only a teaser')
+  })
+
+  it('reads <dc:date> when an item has no <pubDate>', async () => {
+    const [item] = await parseRssXml(`<?xml version="1.0"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Blog</title>
+<item><title>Post</title><link>https://example.com/post</link><dc:date>2024-03-04T05:06:07Z</dc:date></item>
+</channel></rss>`)
+    expect(item.published_at).toBe('2024-03-04T05:06:07.000Z')
+  })
+
   it('prefers <content:encoded> over <description> in the fallback parser', async () => {
     feedsmithShouldFail = true
     const [item] = await parseRssXml(RSS_CONTENT_ENCODED)
