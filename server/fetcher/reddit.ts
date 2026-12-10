@@ -4,10 +4,13 @@ import { fetchViaFlareSolverr } from './flaresolverr.js'
 import { markdownToExcerpt } from './markdown-utils.js'
 import { logger } from '../logger.js'
 import type { RssItem } from './rss/types.js'
+import { parseRssXml } from './rss/parse.js'
 
 const log = logger.child('reddit')
 
 const FETCH_TIMEOUT_MS = 10_000
+/** Redlib reads Reddit before it answers, so it gets longer than Reddit itself. */
+const REDLIB_TIMEOUT_MS = 30_000
 
 /** Minimal logger surface accepted by the fetch helpers (module or request logger). */
 export interface RedditLogger {
@@ -260,12 +263,11 @@ async function fetchRedditOauthJson(jsonUrl: string, requestLog: RedditLogger): 
 }
 
 /**
- * Map a Reddit feed URL (subreddit, multireddit, user or search `.rss`) to the
- * JSON listing that holds the same posts, or null when the URL is not a
- * Reddit post feed. Comment feeds are left to RSS: their JSON is a different
- * shape and their entries are comments, not posts.
+ * Path (without the `.rss` suffix) and query of a Reddit post feed URL —
+ * subreddit, multireddit, user or search — or null when the URL is not one.
+ * Comment feeds are excluded: their entries are comments, not posts.
  */
-export function redditFeedJsonUrl(rssUrl: string): string | null {
+function parseRedditFeedUrl(rssUrl: string): { path: string; params: URLSearchParams } | null {
   let parsed: URL
   try {
     parsed = new URL(rssUrl)
@@ -276,10 +278,122 @@ export function redditFeedJsonUrl(rssUrl: string): string | null {
   if (host !== 'reddit.com') return null
   if (!/\.rss$/.test(parsed.pathname)) return null
   if (/\/comments(\/|\.rss$)/.test(parsed.pathname)) return null
-  const path = parsed.pathname.replace(/\/?\.rss$/, '')
-  const params = new URLSearchParams(parsed.search)
-  params.set('raw_json', '1')
-  return `https://www.reddit.com${path || '/'}.json?${params.toString()}`
+  return {
+    path: parsed.pathname.replace(/\/?\.rss$/, ''),
+    params: new URLSearchParams(parsed.search),
+  }
+}
+
+/**
+ * Map a Reddit feed URL to the same feed on the Redlib instance in
+ * REDLIB_URL, or null when no instance is configured or the URL is not a
+ * Reddit post feed. The front page has no Redlib feed of its own.
+ */
+export function redlibFeedUrl(rssUrl: string): string | null {
+  const base = process.env.REDLIB_URL?.replace(/\/+$/, '')
+  if (!base) return null
+  const feed = parseRedditFeedUrl(rssUrl)
+  if (!feed || !feed.path) return null
+  const query = feed.params.toString()
+  return `${base}${feed.path}.rss${query ? `?${query}` : ''}`
+}
+
+/** Redlib's media proxy paths and the Reddit hosts they stand for. */
+const REDLIB_MEDIA_PATHS: Array<[string, string]> = [
+  ['/preview/external-pre/', 'https://external-preview.redd.it/'],
+  ['/preview/pre/', 'https://preview.redd.it/'],
+  ['/img/', 'https://i.redd.it/'],
+]
+
+/**
+ * Point the root-relative links of a Redlib feed body back at Reddit: the
+ * feed is written for a browser on the instance, which the reader is not.
+ */
+function absolutizeRedlibHtml(html: string): string {
+  return html.replace(/\b(href|src)=(["'])(\/(?!\/)[^"']*)\2/g, (_match, attr: string, quote: string, path: string) => {
+    const media = REDLIB_MEDIA_PATHS.find(([prefix]) => path.startsWith(prefix))
+    const target = media ? media[1] + path.slice(media[0].length) : `https://www.reddit.com${path}`
+    return `${attr}=${quote}${target}${quote}`
+  })
+}
+
+/** The body Redlib gives a post without text: only a link to its comments. */
+const REDLIB_COMMENTS_STUB_RE = /^\s*<a\s[^>]*>\s*Comments\s*<\/a>\s*$/i
+
+/**
+ * Fetch the posts of a Reddit feed from a self-hosted Redlib instance
+ * (REDLIB_URL). Reddit shut down its own RSS feeds in November 2026 and
+ * refuses the JSON endpoints to servers; Redlib still reads the listings and
+ * serves them as RSS. Entries are mapped back to what Reddit's feeds carried —
+ * the www.reddit.com permalink and the `t3_…` identifier — so articles stored
+ * before the switch are recognized. Returns null when no instance is
+ * configured or it gives no feed.
+ */
+async function fetchRedlibFeedItems(rssUrl: string, requestLog: RedditLogger): Promise<RssItem[] | null> {
+  const feedUrl = redlibFeedUrl(rssUrl)
+  if (!feedUrl) return null
+
+  let xml: string
+  try {
+    // Operator-configured internal service: plain fetch, as for RSS-Bridge
+    const res = await fetch(feedUrl, {
+      headers: { 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(REDLIB_TIMEOUT_MS),
+    })
+    if (!res.ok) {
+      requestLog.warn(`redlib responded ${res.status} for ${feedUrl}`)
+      return null
+    }
+    xml = await res.text()
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    requestLog.warn(`redlib fetch failed for ${feedUrl}: ${msg}`)
+    return null
+  }
+
+  let parsed: RssItem[]
+  try {
+    parsed = await parseRssXml(xml)
+  } catch {
+    // A feed without entries (a search with no result) does not parse as one
+    if (/<rss[\s>]/.test(xml)) return []
+    requestLog.warn(`redlib returned no feed for ${feedUrl}`)
+    return null
+  }
+
+  const items: RssItem[] = []
+  for (const item of parsed) {
+    let path: string
+    try {
+      path = new URL(item.url, 'https://www.reddit.com').pathname
+    } catch {
+      continue
+    }
+    const id = path.match(/\/comments\/([a-z0-9]+)(\/|$)/i)?.[1]
+    if (!id) continue
+    const body = item.excerpt && !REDLIB_COMMENTS_STUB_RE.test(item.excerpt) ? absolutizeRedlibHtml(item.excerpt) : null
+    items.push({
+      title: item.title,
+      url: `https://www.reddit.com${path}`,
+      published_at: item.published_at,
+      ...(body ? { excerpt: body } : {}),
+      guid: `t3_${id}`,
+    })
+  }
+  return items
+}
+
+/**
+ * Map a Reddit feed URL (subreddit, multireddit, user or search `.rss`) to the
+ * JSON listing that holds the same posts, or null when the URL is not a
+ * Reddit post feed. Comment feeds are left to RSS: their JSON is a different
+ * shape and their entries are comments, not posts.
+ */
+export function redditFeedJsonUrl(rssUrl: string): string | null {
+  const feed = parseRedditFeedUrl(rssUrl)
+  if (!feed) return null
+  feed.params.set('raw_json', '1')
+  return `https://www.reddit.com${feed.path || '/'}.json?${feed.params.toString()}`
 }
 
 interface RedditFeedPost {
@@ -291,17 +405,20 @@ interface RedditFeedPost {
 }
 
 /**
- * Fetch the posts of a Reddit feed without the anonymous `.rss` endpoint,
- * which Reddit rate-limits and blocks for many server IPs: through
- * oauth.reddit.com first, then as the logged-in session in REDDIT_COOKIE
- * when one is set. Items carry the same link and identifier (`t3_…`) as the Atom
- * entries, so switching between the two paths creates no duplicates.
+ * Fetch the posts of a Reddit feed without Reddit's own `.rss` endpoint,
+ * which it shut down: from the Redlib instance in REDLIB_URL when one is
+ * configured, then through oauth.reddit.com, then as the logged-in session
+ * in REDDIT_COOKIE when one is set. Items carry the same link and identifier (`t3_…`) as the Atom
+ * entries, so switching between the paths creates no duplicates.
  * Returns null when the URL is not a Reddit post feed or neither path gives
  * a listing; the caller then falls back to the RSS endpoint.
  */
 export async function fetchRedditFeedItems(rssUrl: string, requestLog: RedditLogger = log): Promise<RssItem[] | null> {
   const jsonUrl = redditFeedJsonUrl(rssUrl)
   if (!jsonUrl) return null
+
+  const viaRedlib = await fetchRedlibFeedItems(rssUrl, requestLog)
+  if (viaRedlib) return viaRedlib
 
   const viaOauth = listingToFeedItems(await fetchRedditOauthJson(jsonUrl, requestLog))
   if (viaOauth) return viaOauth
