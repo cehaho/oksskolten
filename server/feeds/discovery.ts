@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom'
 import { fetchHtml, USER_AGENT, DISCOVERY_TIMEOUT, PROBE_TIMEOUT } from '../fetcher/http.js'
 import { fetchViaFlareSolverr } from '../fetcher/flaresolverr.js'
-import { parseRssXml } from '../fetcher/rss/parse.js'
+import { parseRssXml, feedText } from '../fetcher/rss/parse.js'
 
 async function fetchFeedTitle(rssUrl: string): Promise<string | null> {
   try {
@@ -12,8 +12,8 @@ async function fetchFeedTitle(rssUrl: string): Promise<string | null> {
       const { parseFeed } = await import('feedsmith')
       const parsed = parseFeed(xml) as Record<string, unknown>
       const feed = parsed.feed as Record<string, unknown> | undefined
-      const title = parsed.title ?? feed?.title
-      if (title && typeof title === 'string') return title
+      const title = feedText(parsed.title ?? feed?.title)
+      if (title) return title
     } catch {
       // feedsmith failed, fall through
     }
