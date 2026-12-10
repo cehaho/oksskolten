@@ -216,3 +216,13 @@ describe('geminiProvider.streamMessage', () => {
     expect(call.contents[1].role).toBe('model')
   })
 })
+
+// --- API version ---
+
+describe('getGeminiClient', () => {
+  it('pins the v1beta API so preview models stay reachable', () => {
+    mockGetSetting.mockReturnValue('pinned-version-key')
+    const client = getGeminiClient() as unknown as { opts: { apiVersion?: string } }
+    expect(client.opts.apiVersion).toBe('v1beta')
+  })
+})
