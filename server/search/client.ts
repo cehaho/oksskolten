@@ -1,13 +1,13 @@
-import { MeiliSearch } from 'meilisearch'
+import { Meilisearch } from 'meilisearch'
 
 const MEILI_URL = process.env.MEILI_URL || 'http://localhost:7700'
 const MEILI_MASTER_KEY = process.env.MEILI_MASTER_KEY || undefined
 
-let client: MeiliSearch | null = null
+let client: Meilisearch | null = null
 
-export function getSearchClient(): MeiliSearch {
+export function getSearchClient(): Meilisearch {
   if (!client) {
-    client = new MeiliSearch({ host: MEILI_URL, apiKey: MEILI_MASTER_KEY })
+    client = new Meilisearch({ host: MEILI_URL, apiKey: MEILI_MASTER_KEY })
   }
   return client
 }
