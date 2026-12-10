@@ -2,7 +2,7 @@ import path from 'path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
-import pkg from './package.json'
+import pkg from './package.json' with { type: 'json' }
 
 /**
  * Vite plugin that redirects module imports to their .demo counterparts.
@@ -25,12 +25,12 @@ function demoAlias(mappings: Record<string, string>): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const port = Number(env.VITE_PORT || 5173)
-  const libDir = path.resolve(__dirname, 'src/lib')
+  const libDir = path.resolve(import.meta.dirname, 'src/lib')
 
   return {
     resolve: {
       alias: {
-        "@": path.resolve(__dirname, "./src"),
+        "@": path.resolve(import.meta.dirname, "./src"),
       },
     },
     define: {
@@ -38,12 +38,12 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       chunkSizeWarningLimit: 3000,
-      rollupOptions: {
+      rolldownOptions: {
         onwarn(warning, defaultHandler) {
           // Suppress font resolution warnings (tex-gyre-pagella legacy formats)
           if (warning.message?.includes("didn't resolve at build time")) return
           // Suppress dynamic/static import mixing warnings
-          if (warning.code === 'MIXED_DYNAMIC_STATIC') return
+          if (warning.code === 'INEFFECTIVE_DYNAMIC_IMPORT') return
           defaultHandler(warning)
         },
       },
