@@ -8,6 +8,7 @@ const mockWaitTask = vi.fn().mockResolvedValue({})
 const mockUpdateDocuments = vi.fn().mockReturnValue({ waitTask: mockWaitTask })
 const mockAddDocuments = vi.fn().mockReturnValue({ waitTask: mockWaitTask })
 const mockUpdateSettings = vi.fn().mockReturnValue({ waitTask: mockWaitTask })
+const mockDeleteDocuments = vi.fn().mockResolvedValue({})
 const mockGetStats = vi.fn()
 const mockGetIndexes = vi.fn()
 const mockCreateIndex = vi.fn().mockReturnValue({ waitTask: mockWaitTask })
@@ -19,6 +20,7 @@ vi.mock('./client.js', () => ({
     index: () => ({
       updateDocuments: mockUpdateDocuments,
       addDocuments: mockAddDocuments,
+      deleteDocuments: mockDeleteDocuments,
       updateSettings: mockUpdateSettings,
       getStats: mockGetStats,
     }),
@@ -30,7 +32,7 @@ vi.mock('./client.js', () => ({
   ARTICLES_STAGING_INDEX: 'articles_staging',
 }))
 
-import { ensureSearchIndex, isSearchReady, syncAllScoredArticlesToSearch, _setRebuilding, _setSearchReady } from './sync.js'
+import { deleteArticlesFromSearch, ensureSearchIndex, isSearchReady, syncAllScoredArticlesToSearch, _setRebuilding, _setSearchReady } from './sync.js'
 
 function seedFeed(): number {
   return getDb().prepare(
@@ -232,5 +234,21 @@ describe('ensureSearchIndex', () => {
 
     await expect(ensureSearchIndex()).rejects.toThrow(/rebuild/i)
     expect(isSearchReady()).toBe(false)
+  })
+})
+
+describe('deleteArticlesFromSearch', () => {
+  beforeEach(() => {
+    mockDeleteDocuments.mockClear()
+  })
+
+  it('deletes by primary key, not by a filter on the non-filterable id', () => {
+    deleteArticlesFromSearch([101, 102])
+    expect(mockDeleteDocuments).toHaveBeenCalledWith([101, 102])
+  })
+
+  it('does not call Meilisearch for an empty list', () => {
+    deleteArticlesFromSearch([])
+    expect(mockDeleteDocuments).not.toHaveBeenCalled()
   })
 })

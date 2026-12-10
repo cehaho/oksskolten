@@ -273,7 +273,10 @@ export function deleteArticlesFromSearch(articleIds: number[]): void {
   try {
     const client = getSearchClient()
     const index = client.index(ARTICLES_INDEX)
-    index.deleteDocuments({ filter: `id IN [${articleIds.join(',')}]` }).catch((err) => {
+    // Delete by primary key: `id` is not a filterable attribute, so a
+    // `filter: 'id IN [...]'` deletion is rejected by Meilisearch when the
+    // task runs, long after this call has returned.
+    index.deleteDocuments(articleIds).catch((err) => {
       log.error('Failed to batch delete articles:', err)
     })
 
