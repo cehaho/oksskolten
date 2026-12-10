@@ -291,19 +291,50 @@ interface RedditFeedPost {
 }
 
 /**
- * Fetch the posts of a Reddit feed through oauth.reddit.com instead of the
- * anonymous `.rss` endpoint, which Reddit rate-limits and blocks for many
- * server IPs. Items carry the same link and identifier (`t3_…`) as the Atom
+ * Fetch the posts of a Reddit feed without the anonymous `.rss` endpoint,
+ * which Reddit rate-limits and blocks for many server IPs: through
+ * oauth.reddit.com first, then as the logged-in session in REDDIT_COOKIE
+ * when one is set. Items carry the same link and identifier (`t3_…`) as the Atom
  * entries, so switching between the two paths creates no duplicates.
- * Returns null when the URL is not a Reddit post feed or OAuth gives no
- * listing; the caller then falls back to the RSS endpoint.
+ * Returns null when the URL is not a Reddit post feed or neither path gives
+ * a listing; the caller then falls back to the RSS endpoint.
  */
 export async function fetchRedditFeedItems(rssUrl: string, requestLog: RedditLogger = log): Promise<RssItem[] | null> {
   const jsonUrl = redditFeedJsonUrl(rssUrl)
   if (!jsonUrl) return null
 
-  const payload = await fetchRedditOauthJson(jsonUrl, requestLog) as RedditListing | null
-  const children = payload?.data?.children
+  const viaOauth = listingToFeedItems(await fetchRedditOauthJson(jsonUrl, requestLog))
+  if (viaOauth) return viaOauth
+  return listingToFeedItems(await fetchRedditSessionJson(jsonUrl, requestLog))
+}
+
+/**
+ * Fetch a Reddit JSON document from www.reddit.com as the logged-in browser
+ * session in REDDIT_COOKIE. Reddit lets established sessions through the IP
+ * reputation blocks that reject anonymous and app-session requests, and new
+ * API apps now need Reddit's approval, so this is the path left for a
+ * blocked server. Returns null when no cookie is set or Reddit refuses it.
+ */
+async function fetchRedditSessionJson(jsonUrl: string, requestLog: RedditLogger): Promise<unknown | null> {
+  const sessionCookie = process.env.REDDIT_COOKIE
+  if (!sessionCookie) return null
+  try {
+    const res = await fetch(jsonUrl, {
+      headers: { 'User-Agent': BROWSER_USER_AGENT, Accept: 'application/json', Cookie: sessionCookie },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
+    if (res.ok) return await res.json()
+    requestLog.warn(`reddit responded ${res.status} (browser UA + session cookie) for ${jsonUrl}`)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    requestLog.warn(`reddit fetch failed (browser UA + session cookie): ${msg}`)
+  }
+  return null
+}
+
+/** Feed items of a Reddit JSON listing, or null when the payload is not one. */
+function listingToFeedItems(payload: unknown): RssItem[] | null {
+  const children = (payload as RedditListing | null)?.data?.children
   if (!Array.isArray(children)) return null
 
   const items: RssItem[] = []

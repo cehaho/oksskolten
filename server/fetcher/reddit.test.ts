@@ -377,6 +377,38 @@ describe('fetchRedditFeedItems', () => {
     expect(await fetchRedditFeedItems(rssUrl)).toBeNull()
   })
 
+  it('reads the listing with the session cookie when OAuth refuses it', async () => {
+    vi.stubEnv('REDDIT_CLIENT_ID', '')
+    vi.stubEnv('REDDIT_CLIENT_SECRET', '')
+    vi.stubEnv('REDDIT_COOKIE', 'reddit_session=abc')
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const headers = init?.headers as Record<string, string>
+      if (url === 'https://www.reddit.com/r/ollama/new.json?raw_json=1' && headers.Cookie === 'reddit_session=abc') {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(listing) })
+      }
+      return Promise.resolve({ ok: false, status: 403 })
+    })
+
+    const items = await fetchRedditFeedItems(rssUrl)
+    expect(items?.map(i => i.guid)).toEqual(['t3_abc', 't3_def'])
+  })
+
+  it('does not send the session cookie when OAuth answers', async () => {
+    vi.stubEnv('REDDIT_COOKIE', 'reddit_session=abc')
+    mockOauth({ ok: true, json: () => Promise.resolve(listing) })
+
+    await fetchRedditFeedItems(rssUrl)
+    expect(mockFetch.mock.calls.filter(c => (c[1]?.headers as Record<string, string>)?.Cookie)).toHaveLength(0)
+  })
+
+  it('returns null when the session cookie is refused too', async () => {
+    vi.stubEnv('REDDIT_CLIENT_ID', '')
+    vi.stubEnv('REDDIT_CLIENT_SECRET', '')
+    vi.stubEnv('REDDIT_COOKIE', 'reddit_session=expired')
+    mockFetch.mockResolvedValue({ ok: false, status: 403 })
+    expect(await fetchRedditFeedItems(rssUrl)).toBeNull()
+  })
+
   it('returns null without any request for a non-Reddit feed', async () => {
     expect(await fetchRedditFeedItems('https://example.com/feed.rss')).toBeNull()
     expect(mockFetch).not.toHaveBeenCalled()
