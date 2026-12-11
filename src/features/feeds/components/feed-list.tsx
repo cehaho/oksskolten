@@ -4,7 +4,8 @@ import useSWR from 'swr'
 import { fetcher, apiPatch } from '@/lib/fetcher'
 import { useI18n } from '@/i18n'
 import { MD_BREAKPOINT } from '@/lib/breakpoints'
-import { Inbox, Plus, ChevronRight, Bookmark, ThumbsUp, Clock, Paperclip, Search, Command, ArrowBigUp, AlertTriangle, MessagesSquare, Flame, Sparkles, Github, Newspaper } from 'lucide-react'
+import { Inbox, Plus, ChevronRight, Bookmark, ThumbsUp, Clock, Paperclip, Search, Command, ArrowBigUp, AlertTriangle, MessagesSquare, Flame, Sparkles, Newspaper } from 'lucide-react'
+import { GithubIcon } from '@/components/ui/github-icon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Input } from '@/components/ui/input'
 import { useFetchProgressContext } from '@/contexts/fetch-progress-context'
@@ -521,7 +522,7 @@ export function FeedList({ isOpen, onClose, onBackdropClose, onCollapse, onMarkA
           )}
 
           {simple && githubFeeds.map(feed => (
-            <SidebarNavItem key={feed.id} icon={Github} label={githubFeeds.length > 1 ? feed.name : t('feeds.githubReleases')} selected={selectedFeedId === feed.id} onClick={() => { void navigate(`/feeds/${feed.id}`); onClose() }} badge={feed.unread_count > 0 ? <UnreadBadge count={feed.unread_count} /> : undefined} />
+            <SidebarNavItem key={feed.id} icon={GithubIcon} label={githubFeeds.length > 1 ? feed.name : t('feeds.githubReleases')} selected={selectedFeedId === feed.id} onClick={() => { void navigate(`/feeds/${feed.id}`); onClose() }} badge={feed.unread_count > 0 ? <UnreadBadge count={feed.unread_count} /> : undefined} />
           ))}
 
           {!simple && <SidebarNavItem icon={Clock} label={t('feeds.history')} selected={isHistory} onClick={() => { void navigate('/history'); onClose() }} />}
