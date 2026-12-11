@@ -63,7 +63,7 @@ export function VideoArchiveSection() {
     if (num !== serverMaxHeight) void savePref({ 'videos.max_height': String(num) })
   }, [localMaxHeight, serverMaxHeight, savePref])
 
-  const numberField = 'w-24 px-2 py-1 text-sm rounded-lg border border-border bg-bg-card text-text focus:outline-none focus:ring-1 focus:ring-accent'
+  const numberField = 'w-24 px-2 py-1 text-sm rounded-lg border border-border bg-bg-card text-text focus:outline-hidden focus:ring-1 focus:ring-accent'
 
   return (
     <section>

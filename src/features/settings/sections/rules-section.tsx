@@ -269,7 +269,7 @@ export function RulesSection() {
                       aria-label={t('rules.enabled')}
                     />
                   </td>
-                  <td className="px-3 py-2 text-muted truncate max-w-[12rem]">{rule.feed_name ?? t('rules.allFeeds')}</td>
+                  <td className="px-3 py-2 text-muted truncate max-w-48">{rule.feed_name ?? t('rules.allFeeds')}</td>
                   <td className="px-3 py-2">
                     <code className="text-xs bg-bg-subtle rounded px-1.5 py-0.5">{rule.pattern}</code>
                     <span className="text-[11px] text-muted ml-1.5">{t(FIELD_KEY[rule.field])}</span>

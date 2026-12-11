@@ -1,6 +1,7 @@
 import path from 'path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import pkg from './package.json' with { type: 'json' }
 
@@ -49,6 +50,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
+      tailwindcss(),
       ...(mode === 'demo' ? [demoAlias({
         [path.join(libDir, 'fetcher.ts')]: path.join(libDir, 'fetcher.demo.ts'),
         [path.join(libDir, 'search.ts')]: path.join(libDir, 'search.demo.ts'),

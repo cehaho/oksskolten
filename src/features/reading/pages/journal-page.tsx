@@ -119,7 +119,7 @@ export function JournalPage() {
                 <select
                   value={viewingId ?? ''}
                   onChange={e => setViewingId(e.target.value ? Number(e.target.value) : null)}
-                  className="bg-transparent outline-none text-sm"
+                  className="bg-transparent outline-hidden text-sm"
                 >
                   <option value="">{t('journal.editions')}</option>
                   {editionsData!.editions.map(e => (
@@ -134,7 +134,7 @@ export function JournalPage() {
               type="button"
               onClick={() => { void generate() }}
               disabled={running || starting}
-              className="flex items-center gap-2 h-11 rounded-xl bg-text px-4 text-sm font-semibold text-bg shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="flex items-center gap-2 h-11 rounded-xl bg-text px-4 text-sm font-semibold text-bg shadow-xs transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               <Sparkles size={16} strokeWidth={1.8} aria-hidden="true" />
               {t('journal.generate')}
@@ -260,7 +260,7 @@ function EditionBody({ edition, feedback, instructions, onInstructionsChange, lo
     <>
       {content.essentials.length > 0 && (
         <section aria-labelledby="journal-essentials" className="flex flex-col gap-4 rounded-2xl bg-text px-6 py-6 text-bg md:px-7">
-          <h2 id="journal-essentials" className="m-0 text-[11px] font-semibold uppercase tracking-[0.1em] opacity-70">{t('journal.essentials')}</h2>
+          <h2 id="journal-essentials" className="m-0 text-[11px] font-semibold uppercase tracking-widest opacity-70">{t('journal.essentials')}</h2>
           <ol className="m-0 flex list-none flex-col gap-3.5 p-0 text-lg leading-snug" style={{ fontFamily: 'var(--font-article)' }}>
             {content.essentials.map((e, i) => (
               <li key={i} className="flex gap-3.5">
@@ -292,7 +292,7 @@ function EditionBody({ edition, feedback, instructions, onInstructionsChange, lo
 }
 
 /** Right padding of the text column on wide screens: the 15rem margin column plus a 2rem gap */
-const TEXT_COLUMN = 'lg:pr-[17rem]'
+const TEXT_COLUMN = 'lg:pr-68'
 const WIDE_QUERY = '(min-width: 1024px)'
 const NOTE_GAP_PX = 12
 
@@ -617,7 +617,7 @@ function InstructionBox({ theme, value, onSaved, t }: { theme: string; value: st
               rows={2}
               maxLength={1000}
               placeholder={t('journal.instructionPlaceholder')}
-              className="w-full resize-y rounded-lg border border-border bg-bg-input px-2.5 py-2 text-sm text-text outline-none focus:border-accent"
+              className="w-full resize-y rounded-lg border border-border bg-bg-input px-2.5 py-2 text-sm text-text outline-hidden focus:border-accent"
             />
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => { void save() }} disabled={saving} className="h-8 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-text disabled:opacity-50">

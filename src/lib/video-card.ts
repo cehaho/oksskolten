@@ -51,7 +51,7 @@ export function markVideoCards(html: string): string {
     // A bordered triangle rather than ▶, which renders as an emoji on some
     // platforms and as a hollow glyph on others.
     const triangle = doc.createElement('span')
-    triangle.className = 'ml-1 border-y-[11px] border-l-[18px] border-y-transparent'
+    triangle.className = 'ml-1 border-y-11 border-l-18 border-y-transparent'
     triangle.setAttribute('style', 'border-left-color: #fff')
     disc.appendChild(triangle)
     overlay.appendChild(disc)
