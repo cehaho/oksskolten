@@ -66,7 +66,7 @@ export function FeedAiFilterDialog({
           onChange={e => setDraft(e.target.value.slice(0, MAX_CHARS))}
           rows={5}
           placeholder={t('feeds.aiFilterPlaceholder')}
-          className="w-full rounded-md border border-border bg-bg-card px-3 py-2 text-[14px] text-text placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent resize-y"
+          className="w-full rounded-md border border-border bg-bg-card px-3 py-2 text-[14px] text-text placeholder:text-muted focus:outline-hidden focus:ring-1 focus:ring-accent resize-y"
         />
         <p className="text-[12px] text-muted">{t('feeds.aiFilterHint')}</p>
 

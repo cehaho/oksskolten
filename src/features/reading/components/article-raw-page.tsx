@@ -44,7 +44,7 @@ export function ArticleRawPage({ articleUrl }: ArticleRawPageProps) {
     + (comments.length > 0 ? commentsToMarkdown(comments, t('comments.title')) : '')
 
   return (
-    <pre className="min-h-screen bg-bg text-text p-6 md:p-10 whitespace-pre-wrap break-words font-mono text-sm leading-relaxed m-0">
+    <pre className="min-h-screen bg-bg text-text p-6 md:p-10 whitespace-pre-wrap wrap-break-word font-mono text-sm leading-relaxed m-0">
       {text}
     </pre>
   )

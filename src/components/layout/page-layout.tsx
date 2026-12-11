@@ -48,7 +48,7 @@ export function PageLayout({ mode = 'list', feedName, onBack, detailTitle, feedL
         onCollapse={() => setDrawerOpen(false)}
         {...feedListProps}
       />
-      <div className={`transition-[margin] duration-200 ${drawerOpen ? 'md:ml-[var(--sidebar-width)]' : ''}`}>
+      <div className={`transition-[margin] duration-200 ${drawerOpen ? 'md:ml-(--sidebar-width)' : ''}`}>
         {mode === 'detail' ? (
           <Header mode="detail" onBack={onBack} detailTitle={detailTitle} isScrolled={isScrolled} sidebarOpen={drawerOpen} />
         ) : (

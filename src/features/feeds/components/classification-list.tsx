@@ -111,7 +111,7 @@ function Section({ id, title, icon: Icon, basePath, items, collapsed, onToggle, 
                 key={item.id}
                 type="button"
                 onClick={() => { void navigate(path); onNavigate?.() }}
-                className={`w-full text-left px-2 py-1.5 rounded-lg text-sm flex items-center justify-between outline-none transition-colors hover:bg-hover-sidebar ${
+                className={`w-full text-left px-2 py-1.5 rounded-lg text-sm flex items-center justify-between outline-hidden transition-colors hover:bg-hover-sidebar ${
                   selected ? 'font-medium text-accent' : 'text-text'
                 }`}
               >

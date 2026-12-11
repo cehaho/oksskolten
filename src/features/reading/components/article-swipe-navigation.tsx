@@ -174,7 +174,7 @@ export function ArticleSwipeNavigation({ currentArticleId }: ArticleSwipeNavigat
         setFocusedItemId(pending.targetId)
         void navigate(articleUrlToPath(pending.url))
       }}
-      className="fixed inset-0 z-[70] bg-bg flex flex-col items-center justify-center gap-3 select-none cursor-pointer"
+      className="fixed inset-0 z-70 bg-bg flex flex-col items-center justify-center gap-3 select-none cursor-pointer"
     >
       <span className="h-px w-16 bg-border" />
       <span className="text-2xl font-semibold text-text text-center px-6">{dayLabel(pending.date)}</span>

@@ -17,8 +17,7 @@ Themes are defined as objects in the `themes` array in `src/data/themes.ts`. Eac
 | `src/data/highlightThemes.ts` | Code highlight theme definitions (families, preview colors, CSS resolution) |
 | `src/lib/theme-json.ts` | Custom theme JSON parsing, validation, and property name mapping |
 | `src/hooks/use-theme.ts` | Theme switching logic (localStorage, CSS variable application) |
-| `src/index.css` | CSS custom property initial values (fallback before theme is applied) |
-| `tailwind.config.ts` | Maps CSS variables to Tailwind color utilities |
+| `src/index.css` | CSS custom property initial values (fallback before theme is applied); the `@theme` block maps CSS variables to Tailwind color utilities |
 
 ## Theme Object Structure
 

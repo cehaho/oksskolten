@@ -16,7 +16,7 @@ interface TestResult {
   result?: { format: string | null; theme: string | null; formatTop: string; themeTop: string; formatP1: number; themeP1: number; ms: number }
 }
 
-const inputClass = 'px-2 py-1 text-sm rounded-lg border border-border bg-bg-card text-text focus:outline-none focus:ring-1 focus:ring-accent'
+const inputClass = 'px-2 py-1 text-sm rounded-lg border border-border bg-bg-card text-text focus:outline-hidden focus:ring-1 focus:ring-accent'
 const buttonClass = 'inline-flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg border border-border text-text hover:bg-hover transition-colors disabled:opacity-50'
 
 /**

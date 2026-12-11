@@ -1,15 +1,117 @@
-@import '@fontsource/noto-sans/400.css';
-@import '@fontsource/noto-sans/500.css';
-@import '@fontsource/noto-sans/600.css';
-@import '@fontsource/noto-sans/700.css';
-@import '@fontsource/noto-sans-jp/400.css';
-@import '@fontsource/noto-sans-jp/500.css';
-@import '@fontsource/noto-sans-jp/600.css';
-@import '@fontsource/noto-sans-jp/700.css';
+@import '@fontsource/noto-sans/400.css' layer(base);
+@import '@fontsource/noto-sans/500.css' layer(base);
+@import '@fontsource/noto-sans/600.css' layer(base);
+@import '@fontsource/noto-sans/700.css' layer(base);
+@import '@fontsource/noto-sans-jp/400.css' layer(base);
+@import '@fontsource/noto-sans-jp/500.css' layer(base);
+@import '@fontsource/noto-sans-jp/600.css' layer(base);
+@import '@fontsource/noto-sans-jp/700.css' layer(base);
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@plugin 'tailwindcss-animate';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --font-sans:
+    Noto Sans, Noto Sans JP, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-logo: Palatino, Palatino Linotype, Book Antiqua, Georgia, serif;
+
+  /* Fixed line heights as in Tailwind CSS v3. The v4 defaults are unitless
+     ratios, which shrink the inherited line height of nested smaller text. */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+}
+
+/*
+  Color utilities point straight at the runtime theme variables defined on
+  :root / .dark below. `inline` keeps Tailwind from emitting its own
+  (self-referencing) copies of these variables.
+*/
+@theme inline {
+  --color-bg: var(--color-bg);
+  --color-bg-card: var(--color-bg-card);
+  --color-bg-sidebar: var(--color-bg-sidebar);
+  --color-bg-header: var(--color-bg-header);
+  --color-bg-input: var(--color-bg-input);
+  --color-bg-subtle: var(--color-bg-subtle);
+  --color-bg-avatar: var(--color-bg-avatar);
+
+  --color-text: var(--color-text);
+  --color-muted: var(--color-muted);
+
+  --color-accent: var(--color-accent);
+  --color-accent-text: var(--color-accent-text);
+
+  --color-error: var(--color-error);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-overlay: var(--color-overlay);
+  --color-border: var(--color-border);
+
+  --color-hover: var(--color-hover);
+  --color-hover-sidebar: var(--color-hover-sidebar);
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: #e5e7eb;
+  }
+
+  /* Tailwind CSS v3 defaults kept on purpose: pointer cursor on buttons and
+     gray placeholder text (v4 uses the default cursor and 50% text color). */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+  ::placeholder {
+    color: #9ca3af;
+  }
+}
 
 .scrollbar-none {
   -ms-overflow-style: none;

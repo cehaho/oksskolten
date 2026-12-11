@@ -290,7 +290,7 @@ export function FeedManagementSection() {
               <button
                 type="button"
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg border border-border text-text hover:bg-hover transition-colors outline-none disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg border border-border text-text hover:bg-hover transition-colors outline-hidden disabled:opacity-50"
               >
                 <FolderInput size={14} />
                 {t('feeds.bulkMoveToCategory')}
@@ -412,7 +412,7 @@ export function FeedManagementSection() {
                         </a>
                       )}
                     </td>
-                    <td className="px-3 py-2 hidden md:table-cell text-muted truncate max-w-[10rem]">
+                    <td className="px-3 py-2 hidden md:table-cell text-muted truncate max-w-40">
                       {feed.category_name ?? '—'}
                     </td>
                     <td className="px-3 py-2 hidden sm:table-cell text-right text-muted tabular-nums">{feed.article_count}</td>

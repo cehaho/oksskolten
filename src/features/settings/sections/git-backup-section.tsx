@@ -319,7 +319,7 @@ function BackupRow({
         {syncedAt && ` · ${t('gitBackup.lastSynced', { when: formatRelativeDate(syncedAt, locale) })}`}
       </p>
 
-      {backup.last_error && <p className="text-xs text-error break-words">{backup.last_error}</p>}
+      {backup.last_error && <p className="text-xs text-error wrap-break-word">{backup.last_error}</p>}
 
       {backup.status === 'blocked' && backup.blocked_refs.length > 0 && (
         <div className="p-2 rounded border border-border space-y-2">

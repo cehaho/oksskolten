@@ -53,7 +53,7 @@ function CommentBody({ body }: { body: string }) {
   const html = useMemo(() => sanitizeHtml(renderMarkdown(body)), [body])
   return (
     <div
-      className="prose text-[13.5px] [&_p]:my-1.5 break-words [overflow-wrap:anywhere]"
+      className="prose text-[13.5px] [&_p]:my-1.5 wrap-break-word wrap-anywhere"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   )
