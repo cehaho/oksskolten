@@ -8,7 +8,8 @@ import jwt from '@fastify/jwt'
 import cookie from '@fastify/cookie'
 import rateLimit from '@fastify/rate-limit'
 import multipart from '@fastify/multipart'
-import cron, { type ScheduledTask } from 'node-cron'
+import type { ScheduledTask } from 'node-cron'
+import { scheduleJob } from './cron-schedule.js'
 import { runMigrations, getSetting, upsertSetting, getOrCreateJwtSecret, ensureClipFeed, recalculateScores, purgeExpiredArticles, shrinkMemory } from './db.js'
 import { maybeRebuildInterestProfile, recalculateFeedTrust, pruneStaleSimilarities } from './intelligence/index.js'
 import { logger } from './logger.js'
@@ -191,7 +192,7 @@ const cronTasks: ScheduledTask[] = []
 let activeFetchPromise: Promise<void> | null = null
 
 const CRON_SCHEDULE = process.env.CRON_SCHEDULE || '*/5 * * * *'
-cronTasks.push(cron.schedule(CRON_SCHEDULE, async () => {
+cronTasks.push(scheduleJob(CRON_SCHEDULE, async () => {
   log.info('[cron] Feed fetch triggered')
   const p = (async () => {
     try {
@@ -211,7 +212,7 @@ cronTasks.push(cron.schedule(CRON_SCHEDULE, async () => {
 // to e.g. '0 3 * * *' (daily at 3 AM) if the event-driven path covers all
 // engagement actions and only time-decay refresh is needed.
 const SCORE_RECALC_SCHEDULE = process.env.SCORE_RECALC_SCHEDULE || '*/5 * * * *'
-cronTasks.push(cron.schedule(SCORE_RECALC_SCHEDULE, async () => {
+cronTasks.push(scheduleJob(SCORE_RECALC_SCHEDULE, async () => {
   try {
     const { updated } = recalculateScores()
     log.info(`[cron] Scores recalculated: ${updated} articles`)
@@ -235,7 +236,7 @@ cronTasks.push(cron.schedule(SCORE_RECALC_SCHEDULE, async () => {
 // --- SQLite memory shrink ---
 // Periodic shrink_memory + wal_checkpoint to prevent libsql native heap accumulation.
 const SHRINK_MEM_SCHEDULE = process.env.SHRINK_MEM_SCHEDULE || '*/5 * * * *'
-cronTasks.push(cron.schedule(SHRINK_MEM_SCHEDULE, () => {
+cronTasks.push(scheduleJob(SHRINK_MEM_SCHEDULE, () => {
   shrinkMemory()
 }))
 
@@ -260,7 +261,7 @@ void (async () => {
   log.error('[search] All initial ensure attempts failed, will retry on next 6h cron')
 })()
 
-cronTasks.push(cron.schedule('0 */6 * * *', async () => {
+cronTasks.push(scheduleJob('0 */6 * * *', async () => {
   log.info('[cron] Search index rebuild triggered')
   try {
     await rebuildSearchIndex()
@@ -273,7 +274,7 @@ cronTasks.push(cron.schedule('0 */6 * * *', async () => {
 // Daily cleanup of old articles based on user-configured retention settings.
 const RETENTION_SCHEDULE = process.env.RETENTION_SCHEDULE || '0 4 * * *'
 
-cronTasks.push(cron.schedule(RETENTION_SCHEDULE, () => {
+cronTasks.push(scheduleJob(RETENTION_SCHEDULE, () => {
   const enabled = getSetting('retention.enabled')
   if (enabled !== 'on') return
 

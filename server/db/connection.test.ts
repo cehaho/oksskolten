@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { setupTestDb } from '../__tests__/helpers/testDb.js'
 import { bindNamedParams, runNamed, getNamed, allNamed, getDb, runMigrations } from './connection.js'
+import { createFeed } from './feeds.js'
 
 beforeEach(() => {
   setupTestDb()
@@ -95,6 +96,44 @@ describe('runMigrations', () => {
   it('records applied migrations', () => {
     const applied = getDb().prepare('SELECT name FROM _migrations').all() as { name: string }[]
     expect(applied.length).toBeGreaterThan(0)
+  })
+})
+
+describe('url_normalize_v1', () => {
+  function seedLegacy(urls: string[]) {
+    const feed = createFeed({ name: 'X', url: 'https://x.example' })
+    const db = getDb()
+    // Inserted directly: insertArticle normalizes on save, legacy rows did not.
+    const insert = db.prepare(
+      "INSERT INTO articles (feed_id, category_id, title, url, published_at) VALUES (?, NULL, ?, ?, '2025-01-01T00:00:00Z')",
+    )
+    urls.forEach((url, i) => insert.run(feed.id, `t${i}`, url))
+    db.prepare("DELETE FROM _migrations WHERE name = 'url_normalize_v1'").run()
+  }
+  const urls = () =>
+    (getDb().prepare('SELECT url FROM articles ORDER BY id').all() as { url: string }[]).map(r => r.url)
+
+  it('canonicalizes legacy article URLs', () => {
+    seedLegacy(['https://x.example//kiji/horai', 'https://x.example/%e8%a8%98', 'https://x.example/ok'])
+    runMigrations()
+    expect(urls()).toEqual(['https://x.example/kiji/horai', 'https://x.example/%E8%A8%98', 'https://x.example/ok'])
+    expect(() => runMigrations()).not.toThrow()
+  })
+
+  it('keeps both rows when two spellings collapse onto one URL', () => {
+    seedLegacy(['https://x.example//kiji/a', 'https://x.example/kiji/a'])
+    expect(() => runMigrations()).not.toThrow()
+    expect(urls()).toEqual(['https://x.example/kiji/a', 'https://x.example/kiji/a'])
+  })
+
+  it('runs once', () => {
+    seedLegacy([])
+    runMigrations()
+    getDb().prepare(
+      "INSERT INTO articles (feed_id, category_id, title, url, published_at) SELECT id, NULL, 'late', 'https://x.example//late', '2025-01-01T00:00:00Z' FROM feeds LIMIT 1",
+    ).run()
+    runMigrations()
+    expect(urls()).toEqual(['https://x.example//late'])
   })
 })
 

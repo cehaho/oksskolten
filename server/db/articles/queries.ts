@@ -1,6 +1,7 @@
 import { getDb, getNamed, allNamed } from '../connection.js'
 import type { ArticleListItem, ArticleDetail } from '../types.js'
-import { normalizeUrl, scoreExpr } from './scoring.js'
+import { scoreExpr } from './scoring.js'
+import { normalizeUrl } from '../../../shared/url.js'
 
 // --- Article list queries ---
 

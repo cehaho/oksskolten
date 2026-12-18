@@ -1,7 +1,7 @@
 import { getDb } from '../connection.js'
 import type { Article } from '../types.js'
 import { RETRY_MAX_ATTEMPTS, RETRY_BATCH_LIMIT } from '../../fetcher/util.js'
-import { normalizeUrl } from './scoring.js'
+import { normalizeUrl } from '../../../shared/url.js'
 
 /**
  * One-day backoff window between refresh attempts. After we try to repair
