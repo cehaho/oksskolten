@@ -16,7 +16,8 @@ interface FeedMenuProps {
   children: ReactNode
   feedType?: 'rss' | 'clip'
   categories?: Array<{ id: number; name: string }>
-  onRename: () => void
+  /** Omitted where the feed is shown under a fixed label */
+  onRename?: () => void
   onMarkAllRead: () => void
   onDelete: () => void
   onMoveToCategory?: (categoryId: number | null) => void
@@ -50,10 +51,12 @@ export function FeedContextMenu({
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent>
-        <ContextMenuItem onSelect={onRename}>
-          <Pencil size={16} strokeWidth={1.5} />
-          {t('feeds.rename')}
-        </ContextMenuItem>
+        {onRename && (
+          <ContextMenuItem onSelect={onRename}>
+            <Pencil size={16} strokeWidth={1.5} />
+            {t('feeds.rename')}
+          </ContextMenuItem>
+        )}
         <ContextMenuItem onSelect={onMarkAllRead}>
           <CheckCheck size={16} strokeWidth={1.5} />
           {t('feeds.markAllRead')}

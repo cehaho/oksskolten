@@ -448,6 +448,26 @@ describe('FeedList', () => {
     expect(catButton.className).toContain('text-accent')
   })
 
+  it('opens the feed menu on the GitHub releases entry in simple mode', () => {
+    const settings = mockSettings as typeof mockSettings & { simpleMode?: 'on' | 'off' }
+    settings.simpleMode = 'on'
+    try {
+      renderFeedList(
+        {},
+        { feeds: [makeFeed({ id: 7, name: 'Stars', url: 'https://github.com/stars/someone' })], bookmark_count: 0, like_count: 0, clip_feed_id: null },
+        { categories: [] },
+      )
+      fireEvent.contextMenu(screen.getByText('GitHub Releases'))
+      expect(screen.getByText('Mark all as read')).toBeTruthy()
+      expect(screen.getByText('Delete')).toBeTruthy()
+      // The entry can carry a fixed label and categories are hidden
+      expect(screen.queryByText('Rename')).toBeNull()
+      expect(screen.queryByText('Move to category')).toBeNull()
+    } finally {
+      delete settings.simpleMode
+    }
+  })
+
   it('shows unread badge on clip feed nav entry', () => {
     const feeds = [makeFeed({ id: 99, name: 'Clip Feed', type: 'clip', unread_count: 3 })]
     renderFeedList(
