@@ -401,7 +401,7 @@ function Section({ index, section, label, sources, voteOf, onVote, instruction, 
                 <aside
                   ref={el => { noteRefs.current[i] = el }}
                   aria-label={t('journal.sources')}
-                  className="flex flex-col gap-3 lg:absolute lg:right-0 lg:w-60"
+                  className="flex flex-col gap-2 lg:absolute lg:right-0 lg:w-60"
                   style={layout ? { top: layout.tops[i] } : undefined}
                 >
                   {notesByParagraph[i].map(source => (
@@ -496,55 +496,57 @@ function SourceNote({ source, vote, onVote, locale, t }: {
     }
   }
 
-  const iconButton = 'flex h-7 w-7 items-center justify-center rounded-md transition-colors'
+  const iconButton = 'flex h-5 w-5 items-center justify-center rounded transition-colors'
+  // On pointer devices the actions only show on hover/focus, unless one is active
+  const actionsHidden = vote === 0 && !archived
   return (
-    <article className="flex flex-col gap-1">
-      <div className="flex items-baseline gap-1.5 text-[11px] text-muted">
+    <article className="group flex flex-col gap-0.5">
+      <div className="flex items-center gap-1.5 text-[11px] text-muted">
         <span className="font-bold text-accent">{source.n}</span>
-        <span className="truncate">
+        <span className="min-w-0 flex-1 truncate">
           {source.feed_name}
           {source.published_at && ` · ${formatRelativeDate(source.published_at, locale, { justNow: t('date.justNow') })}`}
         </span>
+        <div className={`flex shrink-0 items-center transition-opacity ${actionsHidden ? 'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100' : ''}`}>
+          <button
+            type="button"
+            onClick={() => { void onVote(source.article_id, 1) }}
+            aria-pressed={vote === 1}
+            aria-label={t('journal.more')}
+            title={t('journal.more')}
+            className={`${iconButton} ${vote === 1 ? 'text-success' : 'text-muted hover:bg-hover hover:text-text'}`}
+          >
+            <ThumbsUp size={12} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => { void onVote(source.article_id, -1) }}
+            aria-pressed={vote === -1}
+            aria-label={t('journal.less')}
+            title={t('journal.less')}
+            className={`${iconButton} ${vote === -1 ? 'text-error' : 'text-muted hover:bg-hover hover:text-text'}`}
+          >
+            <ThumbsDown size={12} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => { void archive() }}
+            disabled={archived}
+            aria-label={archived ? t('journal.archived') : t('journal.archive')}
+            title={archived ? t('journal.archived') : t('journal.archive')}
+            className={`${iconButton} ${archived ? 'text-accent' : 'text-muted hover:bg-hover hover:text-text'}`}
+          >
+            <Paperclip size={12} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <a
         href={path}
         onClick={e => { e.preventDefault(); void navigate(path) }}
-        className="line-clamp-3 text-sm font-semibold leading-snug text-text hover:underline"
+        className="line-clamp-2 text-sm font-semibold leading-snug text-text hover:underline"
       >
         {source.title}
       </a>
-      <div className="-ml-1.5 flex items-center gap-0.5">
-        <button
-          type="button"
-          onClick={() => { void onVote(source.article_id, 1) }}
-          aria-pressed={vote === 1}
-          aria-label={t('journal.more')}
-          title={t('journal.more')}
-          className={`${iconButton} ${vote === 1 ? 'text-success' : 'text-muted hover:bg-hover hover:text-text'}`}
-        >
-          <ThumbsUp size={14} strokeWidth={1.8} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => { void onVote(source.article_id, -1) }}
-          aria-pressed={vote === -1}
-          aria-label={t('journal.less')}
-          title={t('journal.less')}
-          className={`${iconButton} ${vote === -1 ? 'text-error' : 'text-muted hover:bg-hover hover:text-text'}`}
-        >
-          <ThumbsDown size={14} strokeWidth={1.8} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => { void archive() }}
-          disabled={archived}
-          aria-label={archived ? t('journal.archived') : t('journal.archive')}
-          title={archived ? t('journal.archived') : t('journal.archive')}
-          className={`${iconButton} ${archived ? 'text-accent' : 'text-muted hover:bg-hover hover:text-text'}`}
-        >
-          <Paperclip size={14} strokeWidth={1.8} aria-hidden="true" />
-        </button>
-      </div>
     </article>
   )
 }
