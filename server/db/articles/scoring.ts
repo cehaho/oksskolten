@@ -2,10 +2,7 @@ import { getDb } from '../connection.js'
 import type { MeiliArticleDoc } from '../../search/client.js'
 import { syncArticleScoreToSearch } from '../../search/sync.js'
 
-/** Normalize a URL so that raw-Unicode and percent-encoded forms compare equal. */
-export function normalizeUrl(raw: string): string {
-  try { return new URL(raw).href } catch { return raw }
-}
+export { normalizeUrl } from '../../../shared/url.js'
 
 export function buildMeiliDoc(id: number): MeiliArticleDoc | null {
   const row = getDb().prepare(`

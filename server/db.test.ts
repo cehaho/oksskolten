@@ -234,6 +234,24 @@ describe('Articles', () => {
     expect(article!.url).toBe('https://example.com/unique-article')
   })
 
+  it('getArticleByUrl matches a lookup with consecutive slashes', () => {
+    const feed = seedFeed()
+    seedArticle(feed.id, { url: 'https://example.com/kiji/horai' })
+    expect(getArticleByUrl('https://example.com//kiji/horai')).toBeDefined()
+  })
+
+  it('getArticleByUrl matches a lookup with lowercase percent-hex', () => {
+    const feed = seedFeed()
+    seedArticle(feed.id, { url: 'https://example.com/%E8%A8%98%E4%BA%8B' })
+    expect(getArticleByUrl('https://example.com/%e8%a8%98%e4%ba%8b')).toBeDefined()
+  })
+
+  it('insertArticle stores the canonical URL', () => {
+    const feed = seedFeed()
+    const id = seedArticle(feed.id, { url: 'https://example.com//a/%e8%a8%98' })
+    expect(getArticleById(id)?.url).toBe('https://example.com/a/%E8%A8%98')
+  })
+
   it('getArticleByUrl returns undefined for unknown URL', () => {
     expect(getArticleByUrl('https://nonexistent.com')).toBeUndefined()
   })
@@ -584,6 +602,13 @@ describe('Articles', () => {
     ])
     expect(existing.has('https://example.com/a')).toBe(true)
     expect(existing.has('https://example.com/c')).toBe(false)
+  })
+
+  it('getExistingArticleUrls matches a feed item spelled with consecutive slashes', () => {
+    const feed = seedFeed()
+    seedArticle(feed.id, { url: 'https://example.com/kiji/a' })
+    const existing = getExistingArticleUrls(['https://example.com//kiji/a'])
+    expect(existing.has('https://example.com/kiji/a')).toBe(true)
   })
 
   it('getExistingArticleUrls matches percent-encoded URLs with raw Unicode lookup', () => {

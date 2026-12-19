@@ -1,4 +1,5 @@
 import { getDb, runNamed } from '../connection.js'
+import { normalizeUrl } from '../../../shared/url.js'
 import { syncArticleToSearch, syncArticleFiltersToSearch } from '../../search/sync.js'
 import { buildMeiliDoc, updateScoreDb, syncScoreToSearch, updateScore } from './scoring.js'
 
@@ -129,7 +130,7 @@ export function insertArticle(data: {
   `, {
     feed_id: data.feed_id,
     title: data.title,
-    url: data.url,
+    url: normalizeUrl(data.url),
     guid: data.guid ?? null,
     published_at: data.published_at,
     lang: data.lang ?? null,

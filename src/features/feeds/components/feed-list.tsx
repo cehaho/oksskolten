@@ -521,8 +521,26 @@ export function FeedList({ isOpen, onClose, onBackdropClose, onCollapse, onMarkA
             <SidebarNavItem icon={Paperclip} label={t('feeds.clips')} selected={isClips} onClick={() => { void navigate('/clips'); onClose() }} badge={clipFeedData && clipFeedData.unread_count > 0 ? <UnreadBadge count={clipFeedData.unread_count} /> : undefined} />
           )}
 
+          {/* Simple mode hides the feed list, so this entry carries the feed
+              menu. No rename (the label can be the fixed one) and no move
+              (categories are hidden). */}
           {simple && githubFeeds.map(feed => (
-            <SidebarNavItem key={feed.id} icon={GithubIcon} label={githubFeeds.length > 1 ? feed.name : t('feeds.githubReleases')} selected={selectedFeedId === feed.id} onClick={() => { void navigate(`/feeds/${feed.id}`); onClose() }} badge={feed.unread_count > 0 ? <UnreadBadge count={feed.unread_count} /> : undefined} />
+            <FeedContextMenu
+              key={feed.id}
+              feedType={feed.type}
+              onMarkAllRead={() => handleMarkAllReadFeed(feed)}
+              onDelete={() => handleDeleteFeed(feed)}
+              onFetch={() => handleFetchFeed(feed)}
+              onReDetect={() => handleReDetectFeed(feed)}
+              onEditAiFilter={() => setAiFilterFeed(feed)}
+              onToggleArchiveImages={() => {
+                void apiPatch(`/api/feeds/${feed.id}`, { archive_images: feed.archive_images ? 0 : 1 })
+                  .then(() => mutateFeeds())
+              }}
+              archiveImagesEnabled={!!feed.archive_images}
+            >
+              <SidebarNavItem icon={GithubIcon} label={githubFeeds.length > 1 ? feed.name : t('feeds.githubReleases')} selected={selectedFeedId === feed.id} onClick={() => { void navigate(`/feeds/${feed.id}`); onClose() }} badge={feed.unread_count > 0 ? <UnreadBadge count={feed.unread_count} /> : undefined} />
+            </FeedContextMenu>
           ))}
 
           {!simple && <SidebarNavItem icon={Clock} label={t('feeds.history')} selected={isHistory} onClick={() => { void navigate('/history'); onClose() }} />}

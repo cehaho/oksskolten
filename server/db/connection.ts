@@ -5,6 +5,7 @@ import Database from 'libsql'
 import { logger } from '../logger.js'
 import { dataPath } from '../paths.js'
 import { findProjectRoot } from '../paths.js'
+import { normalizeUrl } from '../../shared/url.js'
 
 const log = logger.child('db')
 
@@ -170,5 +171,28 @@ export function runMigrations() {
     if (!remote) db.pragma('foreign_keys = ON')
     db.prepare('INSERT INTO _migrations (name) VALUES (?)').run(file)
     log.info(`Migration applied: ${file}`)
+  }
+
+  // Data migration: rewrite legacy article URLs to their canonical form
+  // (consecutive slashes, percent-hex case). It runs once and is recorded in
+  // _migrations like the .sql files, but uses the shared normalizeUrl() so the
+  // stored form and the lookup form cannot drift. articles.url has not been
+  // unique since 0018, so two spellings of one article both become canonical
+  // and no row is removed.
+  const URL_NORM = 'url_normalize_v1'
+  if (!applied.has(URL_NORM) && !remote) {
+    const rows = db.prepare('SELECT id, url FROM articles').all() as { id: number; url: string }[]
+    const update = db.prepare('UPDATE articles SET url = ? WHERE id = ?')
+    let rewritten = 0
+    db.transaction(() => {
+      for (const row of rows) {
+        const canonical = normalizeUrl(row.url)
+        if (canonical === row.url) continue
+        update.run(canonical, row.id)
+        rewritten++
+      }
+    })()
+    db.prepare('INSERT INTO _migrations (name) VALUES (?)').run(URL_NORM)
+    log.info(`Migration ${URL_NORM}: rewrote ${rewritten} article URL(s)`)
   }
 }
