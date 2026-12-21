@@ -1,0 +1,14 @@
+{
+  "name": "Bypass Paywalls Clean (Firefox, master channel)",
+  "upstream": "https://gitflic.ru/project/magnolia1234/bypass-paywalls-firefox-clean",
+  "archiveRepo": "https://gitflic.ru/project/magnolia1234/bpc_uploads",
+  "archiveFile": "bypass-paywalls-firefox-clean-master.zip",
+  "version": "4.5.2.1",
+  "archiveCommit": "1df14f16a8b4f30827b018a21d751958a00c942f",
+  "archiveSha256": "04b8625f1ee1b8141ab95e0bca0f952c615a0300d775560bda453fb3ea55c1f4",
+  "fetchedAt": "2026-12-21",
+  "license": "MIT",
+  "licenseHolder": "Copyright (c) 2020, magnolia1234",
+  "syncCommand": "scripts/update-bpc.sh",
+  "note": "Vendored unmodified. Do not edit files here by hand: run scripts/update-bpc.sh and commit the result. See NOTICE.md."
+}
