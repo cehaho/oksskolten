@@ -95,8 +95,8 @@ All containers are connected via an `internal` bridge network. No ports are expo
 | `FLARESOLVERR_CONCURRENCY` | Max concurrent FlareSolverr requests | | Unlimited if not set |
 | `FETCH_CONCURRENCY` | Article fetch concurrency (semaphore) | | Default `5` |
 | `PARSE_MAX_THREADS` | DOM parsing Worker Thread count (piscina) | | Default `2` |
-| `PAYWALL_BYPASS_ENABLED` | `0` to disable Bypass Paywalls Clean rules | | Enabled by default |
-| `PAYWALL_BYPASS_MAX_THREADS` | Paywall-bypass Worker Thread count (piscina) | | Default `2` |
+| `PAYWALL_RULES_ENABLED` | `0` to disable vendored paywall rules | | Enabled by default |
+| `PAYWALL_RULES_MAX_THREADS` | Paywall-rule Worker Thread count (piscina) | | Default `2` |
 | `CRON_SCHEDULE` | Feed fetch cron expression | | Default `*/5 * * * *` (every 5 min) |
 | `LOG_LEVEL` | Pino log level | | Default `info` |
 | `MEILI_URL` | Meilisearch URL | | Default `http://localhost:7700` |

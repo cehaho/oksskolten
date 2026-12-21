@@ -13,17 +13,17 @@ repository. Never edit them by hand — a hand edit is silently lost on the next
 sync.
 
 ```sh
-scripts/update-bpc.sh            # sync when upstream changed (no-op otherwise)
-scripts/update-bpc.sh --check    # only report; exit 1 when an update is available
+scripts/update-paywall-rules.sh            # sync when upstream changed (no-op otherwise)
+scripts/update-paywall-rules.sh --check    # only report; exit 1 when an update is available
 npm test                         # the paywall tests pin the behaviour BPC rules must keep
-git diff third_party/bypass-paywalls-clean
+git diff third_party/paywall-rules
 git commit -am "Update vendored Bypass Paywalls Clean rules"
 ```
 
 The script is standalone — no node/npm needed, only `git`, `unzip`, `sha256sum`,
 `jq` — so a stack update script can call it directly and branch on its output
-line (`BPC_UP_TO_DATE <v>` / `BPC_UPDATED <old> <new>`) to restart the service
-only after `BPC_UPDATED` (plus tests and commit).
+line (`RULES_UP_TO_DATE <v>` / `RULES_UPDATED <old> <new>`) to restart the service
+only after `RULES_UPDATED` (plus tests and commit).
 
 `META.json` records the upstream version, the archive commit and its sha256.
 

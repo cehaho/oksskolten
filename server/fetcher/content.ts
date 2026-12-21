@@ -7,7 +7,7 @@ import { resolveGoogleNewsUrl, isGoogleNewsUrl } from './google-news.js'
 import { fetchViaFlareSolverr } from './flaresolverr.js'
 import { findEmbeddedContentUrl, type EmbeddedContent } from './embedded-content.js'
 import { fetchRedditPostContent } from './reddit.js'
-import { applyBypassPaywalls } from './paywall/index.js'
+import { applyPaywallRules } from './paywall/index.js'
 import type { CleanerConfig } from '../lib/cleaner/selectors.js'
 import type { ParseHtmlInput, ParseHtmlResult } from './contentWorker.js'
 
@@ -230,11 +230,11 @@ export async function fetchFullText(url: string, options?: FetchFullTextOptions)
   }
 
   // Step 1: Fetch HTML (async I/O, non-blocking — stays on main thread).
-  // On BPC-supported hosts the vendored paywall rules then rewrite the page
+  // On rule-supported hosts the vendored paywall rules then rewrite the page
   // before extraction, exactly where the extension would have acted in the
   // browser: teaser markup becomes the full article before Readability sees it.
   const fetched = await fetchHtml(articleUrl, { useFlareSolverr: requiresJsChallenge })
-  const { html } = await applyBypassPaywalls(articleUrl, fetched.html)
+  const { html } = await applyPaywallRules(articleUrl, fetched.html)
 
   // Step 2: Parse HTML in worker thread (CPU-intensive, off main thread).
   //
@@ -271,7 +271,7 @@ export async function fetchFullText(url: string, options?: FetchFullTextOptions)
       waitForSelector: 'article, main, [role="main"], .post-content, .entry-content',
     })
     if (flare) {
-      const flareBypassed = await applyBypassPaywalls(articleUrl, flare.body)
+      const flareBypassed = await applyPaywallRules(articleUrl, flare.body)
       const flareResult = await parseFrom(flareBypassed.html, articleUrl, cleanerConfig).catch(() => null)
       if (flareResult && textLength(flareResult.fullText) > extractedLen) {
         return flareResult

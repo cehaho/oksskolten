@@ -9,6 +9,6 @@
   "fetchedAt": "2026-12-21",
   "license": "MIT",
   "licenseHolder": "Copyright (c) 2020, magnolia1234",
-  "syncCommand": "scripts/update-bpc.sh",
-  "note": "Vendored unmodified. Do not edit files here by hand: run scripts/update-bpc.sh and commit the result. See NOTICE.md."
+  "syncCommand": "scripts/update-paywall-rules.sh",
+  "note": "Vendored unmodified. Do not edit files here by hand: run scripts/update-paywall-rules.sh and commit the result. See NOTICE.md."
 }

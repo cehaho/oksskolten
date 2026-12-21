@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { loadRules } from './bpc-rules.js'
+import { loadRules } from './rules.js'
 
 // The rule engine loads once per process; share it across assertions.
 const rules = await loadRules()
 
-describe('bpc-rules', () => {
+describe('paywall rules engine', () => {
   describe('supported hosts (from the vendored sites.js tables)', () => {
     it('recognises paywalled hosts', () => {
       expect(rules.info('https://www.lemonde.fr/pixels/article/2026/01/01/x_1234567_4409.html').supported).toBe(true)

@@ -73,7 +73,7 @@ Because Oksskolten always has the complete text, AI summarization and translatio
 - **Smart Fetching** — Adaptive per-feed scheduling, conditional HTTP requests (ETag/Last-Modified), content-hash deduplication, exponential backoff, and tracking parameter removal
 - **PWA** — Offline reading, background sync, and add-to-home-screen support
 - **Multi-Auth** — Password, Passkey (WebAuthn), GitHub OAuth, and OpenID Connect (Pocket ID, Authelia, Authentik, ...) — each independently configurable
-- **Smart Feed Management** — Auto-discovery, CSS selector-based feeds (via RSS Bridge), bot bypass (FlareSolverr), paywall bypass (vendored Bypass Paywalls Clean rules — see [docs/guides/bypassing-paywalls.md](docs/guides/bypassing-paywalls.md)), and automatic disabling of dead feeds
+- **Smart Feed Management** — Auto-discovery, CSS selector-based feeds (via RSS Bridge), bot bypass (FlareSolverr), paywall bypass (vendored rule pack — see [docs/guides/applying-paywall-rules.md](docs/guides/applying-paywall-rules.md)), and automatic disabling of dead feeds
 - **Article Clipping** — Save any URL as an article, with full content extraction
 - **Theming** — 14 built-in color themes + custom theme import via JSON, 9 article fonts, 8 code highlighting styles
 - **Single Container** — API, SPA, and cron scheduler all run in one Docker container
