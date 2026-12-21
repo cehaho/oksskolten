@@ -1,9 +1,9 @@
 /**
- * Bypass Paywalls Clean integration, main-thread facade.
+ * Paywall-rule integration, main-thread facade.
  *
- * `applyBypassPaywalls` runs the vendored extension rules over fetched HTML
+ * `applyPaywallRules` runs the vendored extension rules over fetched HTML
  * before extraction, so paywalled feeds and clipped articles store the full
- * text. The work happens on a small Piscina pool (see bpcWorker.ts); this
+ * text. The work happens on a small Piscina pool (see paywallWorker.ts); this
  * module only gates (env switch + cheap host check) and fails open.
  */
 import fs from 'node:fs'
@@ -12,23 +12,23 @@ import { fileURLToPath } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { Piscina as PiscinaPool } from 'piscina'
 import { logger } from '../../logger.js'
-import type { BypassInput, BypassOutput } from './bpcWorker.js'
+import type { PaywallInput, PaywallOutput } from './paywallWorker.js'
 
 const log = logger.child('paywall')
 
-/** Kill switch: PAYWALL_BYPASS_ENABLED=0 disables the feature entirely. */
-export function isBypassEnabled(): boolean {
-  return process.env.PAYWALL_BYPASS_ENABLED !== '0'
+/** Kill switch: PAYWALL_RULES_ENABLED=0 disables the feature entirely. */
+export function isPaywallRulesEnabled(): boolean {
+  return process.env.PAYWALL_RULES_ENABLED !== '0'
 }
 
 // ---------------------------------------------------------------------------
 // Cheap host gate, from sites.js alone
 // ---------------------------------------------------------------------------
 // Spinning a worker task costs more than this Set lookup, and sites.js is a
-// pure-data file we can evaluate once on the main thread. bpcWorker.ts still
+// pure-data file we can evaluate once on the main thread. paywallWorker.ts still
 // performs the authoritative supported-host check.
 
-const BPC_DIR = new URL('../../../third_party/bypass-paywalls-clean/', import.meta.url)
+const RULES_DIR = new URL('../../../third_party/paywall-rules/', import.meta.url)
 
 let candidatesPromise: Promise<Set<string>> | null = null
 
@@ -40,14 +40,14 @@ function candidateDomains(): Promise<Set<string>> {
         // sites.js reads the manifest through the extension API at load time.
         chrome: {
           runtime: {
-            getManifest: () => JSON.parse(readFileSync(new URL('manifest.json', BPC_DIR), 'utf8')),
+            getManifest: () => JSON.parse(readFileSync(new URL('manifest.json', RULES_DIR), 'utf8')),
           },
         },
         browser: undefined,
       })
-      vm.runInContext(readFileSync(new URL('sites.js', BPC_DIR), 'utf8'), ctx, { filename: 'sites.js' })
+      vm.runInContext(readFileSync(new URL('sites.js', RULES_DIR), 'utf8'), ctx, { filename: 'sites.js' })
       const domains = vm.runInContext('defaultSites_domains', ctx) as string[]
-      const updated = JSON.parse(readFileSync(new URL('sites_updated.json', BPC_DIR), 'utf8')) as Record<
+      const updated = JSON.parse(readFileSync(new URL('sites_updated.json', RULES_DIR), 'utf8')) as Record<
         string,
         { domain?: string; group?: string[] }
       >
@@ -57,15 +57,15 @@ function candidateDomains(): Promise<Set<string>> {
       }
       return new Set(domains.filter(d => typeof d === 'string' && d && !d.startsWith('#')))
     })().catch(err => {
-      log.warn(`could not load BPC domain list, bypass disabled: ${String(err)}`)
+      log.warn(`could not load paywall rule domain list: ${String(err)}`)
       return new Set<string>()
     })
   }
   return candidatesPromise
 }
 
-/** Mirror of BPC's matchUrlDomain: the domain itself or any subdomain. */
-export function isBypassCandidate(url: string): Promise<boolean> {
+/** Mirror of the upstream matchUrlDomain: the domain itself or any subdomain. */
+export function isPaywallRulesCandidate(url: string): Promise<boolean> {
   return candidateDomains().then(domains => {
     let hostname: string
     try {
@@ -85,18 +85,18 @@ export function isBypassCandidate(url: string): Promise<boolean> {
 // as content.ts)
 // ---------------------------------------------------------------------------
 
-const jsWorkerUrl = new URL('./bpcWorker.js', import.meta.url)
-const tsWorkerUrl = new URL('./bpcWorker.ts', import.meta.url)
+const jsWorkerUrl = new URL('./paywallWorker.js', import.meta.url)
+const tsWorkerUrl = new URL('./paywallWorker.ts', import.meta.url)
 const workerUrl = fs.existsSync(fileURLToPath(jsWorkerUrl)) ? jsWorkerUrl : tsWorkerUrl
 
-export function createBypassPool(): PiscinaPool {
+export function createPaywallPool(): PiscinaPool {
   return new PiscinaPool({
     filename: workerUrl.href,
     execArgv: process.execArgv,
     resourceLimits: { maxOldGenerationSizeMb: 384 },
     // Paywalled articles are a minority of the queue: spawn on demand, and
     // one jsdom-heavy thread keeps the rules' API fetches off the others.
-    maxThreads: Number(process.env.PAYWALL_BYPASS_MAX_THREADS) || 2,
+    maxThreads: Number(process.env.PAYWALL_RULES_MAX_THREADS) || 2,
     minThreads: 0,
     idleTimeout: 30_000,
   })
@@ -105,14 +105,14 @@ export function createBypassPool(): PiscinaPool {
 let _pool: PiscinaPool | null = null
 
 function getPool(): PiscinaPool {
-  if (!_pool) _pool = createBypassPool()
+  if (!_pool) _pool = createPaywallPool()
   return _pool
 }
 
 /** Pool task cap: rules' own settle cap is 5s plus API fetches. */
 const BYPASS_TIMEOUT_MS = 15_000
 
-export interface BypassOutcome {
+export interface PaywallOutcome {
   html: string
   bypassed: boolean
 }
@@ -122,28 +122,28 @@ export interface BypassOutcome {
  * Fail-open: any problem returns the original HTML — bypass is a bonus, never
  * a new failure mode for the article pipeline.
  */
-export async function applyBypassPaywalls(url: string, html: string): Promise<BypassOutcome> {
-  if (!isBypassEnabled() || !html || html.length < 500) return { html, bypassed: false }
-  if (!(await isBypassCandidate(url))) return { html, bypassed: false }
+export async function applyPaywallRules(url: string, html: string): Promise<PaywallOutcome> {
+  if (!isPaywallRulesEnabled() || !html || html.length < 500) return { html, bypassed: false }
+  if (!(await isPaywallRulesCandidate(url))) return { html, bypassed: false }
   try {
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(new Error('bypass-paywalls timeout')), BYPASS_TIMEOUT_MS)
+    const timer = setTimeout(() => controller.abort(new Error('paywall-rules timeout')), BYPASS_TIMEOUT_MS)
     try {
-      const out = (await getPool().run({ url, html } satisfies BypassInput, {
+      const out = (await getPool().run({ url, html } satisfies PaywallInput, {
         signal: controller.signal,
-      })) as BypassOutput
+      })) as PaywallOutput
       return { html: out.html, bypassed: out.bypassed }
     } finally {
       clearTimeout(timer)
     }
   } catch (err) {
-    log.warn(`bypass-paywalls failed for ${url}, using original HTML: ${String(err)}`)
+    log.warn(`paywall rules failed for ${url}, using original HTML: ${String(err)}`)
     return { html, bypassed: false }
   }
 }
 
 /** Shutdown hook for tests and graceful stop. */
-export async function closeBypassPool(): Promise<void> {
+export async function closePaywallPool(): Promise<void> {
   if (_pool) {
     const pool = _pool
     _pool = null

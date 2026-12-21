@@ -29,7 +29,7 @@ const ALLOWLIST: RegExp[] = [
   // HTML cleaner boilerplate dictionary (Japanese stop-words)
   /^server\/lib\/cleaner\/boilerplate-text\.ts$/,
 
-  // Vendored third-party sources (Bypass Paywalls Clean rules carry Japanese
+  // Vendored third-party sources (the paywall rule pack carries Japanese
   // punctuation for Nikkei-class sites); never edited by hand, see NOTICE.md
   /^third_party\//,
 

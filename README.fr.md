@@ -68,7 +68,7 @@ Parce qu'Oksskolten dispose toujours du texte complet, les résumés et traducti
 - **Récupération intelligente** — Planification adaptative par flux, requêtes HTTP conditionnelles (ETag/Last-Modified), déduplication par empreinte du contenu, backoff exponentiel et suppression des paramètres de tracking
 - **PWA** — Lecture hors ligne, synchronisation en arrière-plan, installation sur l'écran d'accueil
 - **Authentification multiple** — Mot de passe, Passkey (WebAuthn), OAuth GitHub et OpenID Connect (Pocket ID, Authelia, Authentik…), chacun configurable indépendamment
-- **Gestion de flux intelligente** — Découverte automatique, flux par sélecteur CSS (via RSS Bridge), contournement anti-bot (FlareSolverr), contournement des paywalls (règles Bypass Paywalls Clean intégrées — voir [docs/guides/bypassing-paywalls.md](docs/guides/bypassing-paywalls.md)) et désactivation automatique des flux morts
+- **Gestion de flux intelligente** — Découverte automatique, flux par sélecteur CSS (via RSS Bridge), contournement anti-bot (FlareSolverr), contournement des paywalls (jeu de règles vendorisé — voir [docs/guides/applying-paywall-rules.md](docs/guides/applying-paywall-rules.md)) et désactivation automatique des flux morts
 - **Clipping d'articles** — Enregistrer n'importe quelle URL comme article, avec extraction complète du contenu
 - **Thèmes** — 14 thèmes de couleurs intégrés, import de thèmes personnalisés en JSON, 9 polices d'article, 8 styles de coloration syntaxique
 - **Un seul conteneur** — L'API, le SPA et le planificateur cron tournent dans un unique conteneur Docker

@@ -1,25 +1,26 @@
 /**
- * Loads the vendored Bypass Paywalls Clean rule engine (sites.js +
- * background.js) into a Node vm with a minimal Chrome-API shim, so upstream's
- * own data tables can answer, for any article URL:
+ * Loads the vendored paywall rule engine (sites.js + background.js) into a
+ * Node vm with a minimal Chrome-API shim, so upstream's own data tables can
+ * answer, for any article URL:
  *
- *   - is this host a BPC-supported paywall site?
+ *   - is this host a rule-covered paywall site?
  *   - which cs_local/contentScript_<lang>.js holds its rules?
  *   - what bg2csData (per-site rule parameters) would the extension send?
  *
- * The extension sources are never edited; they run as shipped. Everything
- * that could drift on `npm run update:bpc` is either read from context globals
- * (data tables, helper functions) or sliced out of background.js by stable
- * anchors (the bg2csData / cs_local selection blocks), and a failed slice
- * disables the feature rather than corrupting extraction.
+ * The upstream sources are never edited; they run as shipped. Everything
+ * that could drift on `scripts/update-paywall-rules.sh` is either read from
+ * context globals (data tables, helper functions) or sliced out of
+ * background.js by stable anchors (the bg2csData / cs_local selection
+ * blocks), and a failed slice disables the feature rather than corrupting
+ * extraction.
  */
 import vm from 'node:vm'
 import { readFileSync } from 'node:fs'
 
-const BPC_DIR = new URL('../../../third_party/bypass-paywalls-clean/', import.meta.url)
+const RULES_DIR = new URL('../../../third_party/paywall-rules/', import.meta.url)
 
-export interface BypassInfo {
-  /** Host is in BPC's supported-site list (defaults + bundled updates). */
+export interface SiteInfo {
+  /** Host is in the upstream supported-site list (defaults + bundled updates). */
   supported: boolean
   /** Language group file holding this host's rules, e.g. 'fr'. */
   csLang: string
@@ -27,19 +28,19 @@ export interface BypassInfo {
   bg2csData: Record<string, unknown>
 }
 
-export interface BpcRules {
-  info(url: string): BypassInfo
+export interface PaywallRules {
+  info(url: string): SiteInfo
   /** Upstream's JSON path walker (same object shape rules receive). */
   getNestedKeys(obj: unknown, keys: string): unknown
 }
 
-const src = (file: string): string => readFileSync(new URL(file, BPC_DIR), 'utf8')
+const src = (file: string): string => readFileSync(new URL(file, RULES_DIR), 'utf8')
 
 /** Slice source between two anchors; throws when an upstream edit moved them. */
 function slice(source: string, startMark: string, endMark: string, what: string): string {
   const s = source.indexOf(startMark)
   const e = source.indexOf(endMark, s + startMark.length)
-  if (s < 0 || e < 0) throw new Error(`bpc-rules: could not locate ${what} in background.js`)
+  if (s < 0 || e < 0) throw new Error(`paywall-rules: could not locate ${what} in background.js`)
   return source.slice(s, e)
 }
 
@@ -120,8 +121,8 @@ function makeBackgroundContext(): vm.Context {
 
   const chrome = ns('chrome', {
     runtime: ns('runtime', {
-      id: 'bpc-server',
-      getURL: (p: string) => `bpc://${p}`,
+      id: 'paywall-rules',
+      getURL: (p: string) => `payrules://${p}`,
       getManifest: () => JSON.parse(src('manifest.json')),
       sendMessage: async () => undefined,
       onMessage: { addListener: () => undefined },
@@ -169,10 +170,10 @@ function makeBackgroundContext(): vm.Context {
   return vm.createContext(sandbox)
 }
 
-let rulesPromise: Promise<BpcRules> | null = null
+let rulesPromise: Promise<PaywallRules> | null = null
 
 /** Load (once per thread) and expose the upstream rule engine. */
-export function loadRules(): Promise<BpcRules> {
+export function loadRules(): Promise<PaywallRules> {
   if (!rulesPromise) {
     rulesPromise = buildRules().catch(err => {
       rulesPromise = null
@@ -182,7 +183,7 @@ export function loadRules(): Promise<BpcRules> {
   return rulesPromise
 }
 
-async function buildRules(): Promise<BpcRules> {
+async function buildRules(): Promise<PaywallRules> {
   const ctx = makeBackgroundContext()
   vm.runInContext(src('sites.js'), ctx, { filename: 'sites.js' })
 
@@ -190,7 +191,7 @@ async function buildRules(): Promise<BpcRules> {
   // background.js builds its full rule tables (enabledSites, cs_param,
   // amp_redirect, ...). The rule updates bundled in the zip (sites_updated.json)
   // merge like the extension's own online updates; newer ones arrive through
-  // scripts/update-bpc.sh instead of a runtime fetch. Seed through the shim's
+  // scripts/update-paywall-rules.sh instead of a runtime fetch. Seed through the shim's
   // own set() so its stored-value semantics stay in one place.
   const sites = vm.runInContext(
     `Object.fromEntries(Object.entries(defaultSites)
@@ -241,8 +242,8 @@ async function buildRules(): Promise<BpcRules> {
     ctx,
   )
 
-  const infoFn = vm.runInContext('__oksskoltenInfo', ctx) as (url: string) => BypassInfo
-  const walker = vm.runInContext('getNestedKeys', ctx) as BpcRules['getNestedKeys']
+  const infoFn = vm.runInContext('__oksskoltenInfo', ctx) as (url: string) => SiteInfo
+  const walker = vm.runInContext('getNestedKeys', ctx) as PaywallRules['getNestedKeys']
 
   return {
     info: url => infoFn(url),

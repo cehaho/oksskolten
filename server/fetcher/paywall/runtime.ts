@@ -1,8 +1,8 @@
 /**
- * Runs the vendored Bypass Paywalls Clean content scripts against a fetched
+ * Runs the vendored paywall rules' content scripts against a fetched
  * article page, server-side, in jsdom.
  *
- * The extension's flow is reproduced faithfully:
+ * The browser extension's flow is reproduced faithfully:
  *   1. lib/purify.min.js, contentScript.js and the host's
  *      cs_local/contentScript_<lang>.js are evaluated in this order, exactly
  *      as the extension injects them.
@@ -14,39 +14,39 @@
  *   4. Location changes (AMP redirects the rules perform) are recorded, not
  *      followed blindly: the caller refetches the target and re-runs once.
  *
- * Fail-open by contract: any error returns the original HTML. Bypass is a
- * bonus on top of the normal extraction path, never a new failure mode.
+ * Fail-open by contract: any error returns the original HTML. The bypass is
+ * a bonus on top of the normal extraction path, never a new failure mode.
  */
 import { readFileSync } from 'node:fs'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import type { BypassInfo } from './bpc-rules.js'
+import type { SiteInfo } from './rules.js'
 
-const BPC_DIR = new URL('../../../third_party/bypass-paywalls-clean/', import.meta.url)
+const RULES_DIR = new URL('../../../third_party/paywall-rules/', import.meta.url)
 const fileCache = new Map<string, string>()
-function bpcSource(file: string): string {
+function ruleSource(file: string): string {
   let s = fileCache.get(file)
   if (s === undefined) {
-    s = readFileSync(new URL(file, BPC_DIR), 'utf8')
+    s = readFileSync(new URL(file, RULES_DIR), 'utf8')
     fileCache.set(file, s)
   }
   return s
 }
 
-export interface BypassFetchResult {
+export interface RuleFetchResult {
   ok: boolean
   text: string
 }
 
-export interface BypassDeps {
+export interface RuleDeps {
   /**
    * Server-side fetch answering the rules' getExtFetch/getExtSrc requests and
    * following a redirect the rules perform. init carries the method/headers/
    * body the rule asked for.
    */
-  fetchText(url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<BypassFetchResult>
+  fetchText(url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<RuleFetchResult>
 }
 
-export interface BypassResult {
+export interface RuleResult {
   html: string
   /** True when rules visibly changed the document or fetched external data. */
   bypassed: boolean
@@ -54,7 +54,7 @@ export interface BypassResult {
   redirectedTo?: string
 }
 
-/** BPC's own wait loops tick at 200ms..2s; real time would just stall us. */
+/** The vendored engine's wait loops tick at 200ms..2s; real time would just stall us. */
 const TIMER_CLAMP_MS = 30
 /** Quiescence after the last rule/fetch activity before we serialize. */
 const SETTLE_IDLE_MS = 350
@@ -67,13 +67,13 @@ interface ContentMessage {
   data?: Record<string, unknown>
 }
 
-export async function runBypassRules(opts: {
+export async function runPaywallRules(opts: {
   url: string
   html: string
-  info: BypassInfo
-  deps: BypassDeps
+  info: SiteInfo
+  deps: RuleDeps
   hop?: number
-}): Promise<BypassResult> {
+}): Promise<RuleResult> {
   const { url, html, info, deps, hop = 0 } = opts
   const vc = new VirtualConsole()
   vc.on('jsdomError', () => undefined)
@@ -94,11 +94,11 @@ export async function runBypassRules(opts: {
 async function runOnDom(
   dom: JSDOM,
   url: string,
-  info: BypassInfo,
-  deps: BypassDeps,
+  info: SiteInfo,
+  deps: RuleDeps,
   hop: number,
   originalHtml: string,
-): Promise<BypassResult> {
+): Promise<RuleResult> {
   const win = dom.window as unknown as Window & Record<string, any>
   let redirect: string | null = null
   let pending = 0
@@ -163,7 +163,7 @@ async function runOnDom(
     let out: unknown = ''
     try {
       const o = (data.options ?? {}) as Record<string, unknown>
-      const init: Parameters<BypassDeps['fetchText']>[1] = {}
+      const init: Parameters<RuleDeps['fetchText']>[1] = {}
       if (o.method) init.method = String(o.method)
       if (o.headers) init.headers = o.headers as Record<string, string>
       if (o.body) init.body = String(o.body)
@@ -234,9 +234,9 @@ async function runOnDom(
 
   const chromeShim = {
     runtime: {
-      id: 'bpc-server',
+      id: 'paywall-rules',
       lastError: undefined,
-      getURL: (p: string) => `bpc://${p}`,
+      getURL: (p: string) => `payrules://${p}`,
       getManifest: () => ({ manifest_version: 2, version: 'server' }),
       onMessage: {
         addListener: (f: (req: ContentMessage) => void) => {
@@ -288,9 +288,9 @@ async function runOnDom(
   win.browser = chromeShim
 
   // -- evaluate the extension scripts, in the extension's order ------------
-  win.eval(bpcSource('lib/purify.min.js'))
-  win.eval(bpcSource('contentScript.js'))
-  win.eval(bpcSource(`cs_local/contentScript_${info.csLang}.js`))
+  win.eval(ruleSource('lib/purify.min.js'))
+  win.eval(ruleSource('contentScript.js'))
+  win.eval(ruleSource(`cs_local/contentScript_${info.csLang}.js`))
 
   // -- dispatch bg2cs (run_custom + run_cs_default) -------------------------
   dispatch({ msg: 'bg2cs', data: info.bg2csData })
@@ -338,7 +338,7 @@ function makeVc(): VirtualConsole {
 // ---------------------------------------------------------------------------
 // getNestedKeys: the walker background.js applies to JSON API responses.
 // Kept as a host-side copy because the answer bridge runs outside the vm;
-// bpc-rules.js exposes the upstream one and we prefer it when available.
+// rules.ts exposes the upstream one and we prefer it when available.
 // ---------------------------------------------------------------------------
 let getNestedKeysRef = (obj: unknown, keys: string): unknown => {
   let o: unknown = obj

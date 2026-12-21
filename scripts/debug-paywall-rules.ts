@@ -1,18 +1,18 @@
 /**
- * Debug helper: run the vendored Bypass Paywalls Clean rules against live
+ * Debug helper: run the vendored paywall rules against live
  * pages and print before/after text lengths, redirects and API fetches.
- * Use it after `scripts/update-bpc.sh` to spot-check rule changes against
+ * Use it after `scripts/update-paywall-rules.sh` to spot-check rule changes against
  * real sites.
  *
- * Run: npx tsx scripts/debug-bpc.ts
+ * Run: npx tsx scripts/debug-paywall-rules.ts
  */
 import * as vm from 'node:vm'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { JSDOM, VirtualConsole } from 'jsdom'
 
-const BPC = new URL('../third_party/bypass-paywalls-clean/', import.meta.url).pathname
-const src = (f: string): string => readFileSync(join(BPC, f), 'utf8')
+const RULES_DIR = new URL('../third_party/paywall-rules/', import.meta.url).pathname
+const src = (f: string): string => readFileSync(join(RULES_DIR, f), 'utf8')
 
 const UA =
   'Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0'
@@ -102,9 +102,9 @@ async function getBg(): Promise<BgCtx> {
     }
     const chrome = ns('chrome', {
       runtime: ns('runtime', {
-        id: 'bpc',
+        id: 'paywall-rules',
         lastError: undefined,
-        getURL: (p: string) => `bpc://${p}`,
+        getURL: (p: string) => `payrules://${p}`,
         getManifest: () => JSON.parse(src('manifest.json')),
         sendMessage: async () => undefined,
         onMessage: { addListener: () => undefined },
@@ -189,7 +189,7 @@ async function getBg(): Promise<BgCtx> {
 function slice(source: string, startMark: string, endMark: string): string {
   const s = source.indexOf(startMark)
   const e = source.indexOf(endMark, s)
-  if (s < 0 || e < 0) throw new Error(`bpc source slice not found: ${startMark}`)
+  if (s < 0 || e < 0) throw new Error(`vendored rule slice not found: ${startMark}`)
   return source.slice(s, e)
 }
 
@@ -269,7 +269,7 @@ async function runContentScript(
   })
   Object.defineProperty(loc, 'reload', { value: () => undefined, configurable: true })
 
-  // clamp BPC's long waits (keeps order, compresses time)
+  // clamp the rules' long waits (keeps order, compresses time)
   const origSetTimeout = win.setTimeout.bind(win)
   win.setTimeout = ((f: (...a: unknown[]) => void, ms = 0, ...a: unknown[]) =>
     origSetTimeout(f, Math.min(ms, 30), ...a)) as never
@@ -277,9 +277,9 @@ async function runContentScript(
   const listeners: Array<(req: Record<string, unknown>) => void> = []
   const chromeShim = {
     runtime: {
-      id: 'bpc',
+      id: 'paywall-rules',
       lastError: undefined,
-      getURL: (p: string) => `bpc://${p}`,
+      getURL: (p: string) => `payrules://${p}`,
       getManifest: () => ({ manifest_version: 2 }),
       onMessage: {
         addListener: (f: (req: Record<string, unknown>) => void) => {
@@ -335,14 +335,14 @@ async function runContentScript(
             } catch {
               out = ''
             }
-            if (process.env.BPC_DEBUG)
+            if (process.env.RULES_DEBUG)
               console.log(`    [getExtFetch ${String(data.url).slice(0, 60)}...] out=${typeof out === 'string' ? out.length : 'obj'}`)
             const req = { msg: 'showExtFetch', data: { ...data, html: out } }
             for (const l of listeners) {
               try {
                 l(req)
               } catch (e) {
-                if (process.env.BPC_DEBUG) console.log('    [showExtFetch cb error]', String(e))
+                if (process.env.RULES_DEBUG) console.log('    [showExtFetch cb error]', String(e))
               }
             }
             pending--
@@ -494,7 +494,7 @@ for (const t of TESTS) {
     const url = await firstItemRss(t.rss)
     const info = await siteInfo(url)
     if (!info.supported) {
-      console.log(`${t.name}: not BPC-supported (${url})`)
+      console.log(`${t.name}: not rule-supported (${url})`)
       continue
     }
     const html = await fetchHtml(url)
