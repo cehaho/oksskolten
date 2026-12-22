@@ -101,8 +101,10 @@ export function saveClassificationSettings(patch: Partial<ClassificationSettings
  * Make articles follow the hidden flag of their theme: hide (filtered_at +
  * hidden_by_theme) those whose theme is hidden, and bring back those hidden
  * by a theme that no longer is (un-hidden, renamed or removed). Articles the
- * AI filter or a rule hid are never touched. `articleId` limits it to one
- * article, after it was classified.
+ * AI filter or a rule hid are never touched. Clips are exempt: saving a page
+ * is a deliberate act, and a theme hidden to clean the journal must not make
+ * a saved clip vanish. `articleId` limits it to one article, after it was
+ * classified.
  */
 export function syncHiddenThemes(articleId?: number): void {
   const hidden = JSON.stringify(getThemes().filter(th => th.hidden).map(th => th.id))
@@ -118,6 +120,7 @@ export function syncHiddenThemes(articleId?: number): void {
   db.prepare(`
     UPDATE articles SET filtered_at = datetime('now'), hidden_by_theme = theme
     WHERE filtered_at IS NULL AND purged_at IS NULL
+      AND feed_id NOT IN (SELECT id FROM feeds WHERE type = 'clip')
       AND theme IN (SELECT value FROM json_each(@hidden))
       ${scope}
   `).run(params)
