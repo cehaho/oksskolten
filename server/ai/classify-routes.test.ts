@@ -237,6 +237,14 @@ describe('classification API', () => {
       expect(filtered(ruled)).toEqual({ filtered_at: '2026-01-01T00:00:00Z', hidden_by_theme: null })
     })
 
+    it('never hides clips: a deliberate save outranks a hidden theme', async () => {
+      const clipsFeed = createFeed({ name: 'Clips', url: 'clip://local', type: 'clip' })
+      const clip = insertArticle({ feed_id: clipsFeed.id, title: 'Hermès', url: 'https://luxury.example.com/1', published_at: new Date().toISOString() })
+      getDb().prepare("UPDATE articles SET theme = 'SPORT' WHERE id = ?").run(clip)
+      await enable({ themes: themes.map(th => th.id === 'SPORT' ? { ...th, hidden: true } : th) })
+      expect(filtered(clip)).toEqual({ filtered_at: null, hidden_by_theme: null })
+    })
+
     it('brings articles back when their hidden theme is removed', async () => {
       const { sport } = seed()
       await enable({ themes: themes.map(th => th.id === 'SPORT' ? { ...th, hidden: true } : th) })
