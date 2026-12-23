@@ -1005,7 +1005,7 @@ else if (matchDomain('lefigaro.fr')) {
       let url = window.location.href.split(/[?#]/)[0];
       let url_src = 'https://api-graphql.lefigaro.fr/graphql?id=FigaroCoreMobile_resourceByUrl_persistent_' + resource_key + '&variables={%22url%22:%20%22' + url + '%22}';
       let json_key = 'data.resource.body.structured';
-      getExtFetch(url_src, json_key, {}, main_lefigaro);
+      getExtFetch(url_src, json_key, {headers: {"X-Figaro-App-Name": "LeFigaro.fr - Android"}}, main_lefigaro);
       function main_lefigaro(url, data) {
         try {
           if (data) {

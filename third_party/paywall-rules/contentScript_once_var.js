@@ -4,7 +4,7 @@ var ext_api = (typeof browser === 'object') ? browser : chrome;
 var hostname = window.location.hostname;
 var za_arena_domains = ['businessday.co.za', 'timeslive.co.za'];
 
-if (matchDomain(['automobilwoche.de', 'lepoint.fr'].concat(za_arena_domains))) {
+if (matchDomain(['lepoint.fr'].concat(za_arena_domains))) {
   function fusion_main() {
     for (let n = 0; n < 25; n++) {
       window.setTimeout(function () {

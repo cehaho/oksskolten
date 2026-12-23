@@ -35,7 +35,9 @@ describe('paywall rules engine', () => {
   it('exposes upstream getNestedKeys for API responses', () => {
     const obj = { template_vars: { content: '<p>bonjour</p>' } }
     expect(rules.getNestedKeys(obj, 'template_vars.content')).toBe('<p>bonjour</p>')
-    expect(rules.getNestedKeys(obj, 'template_vars.missing.deep')).toBeUndefined()
+    // Upstream (since 4.5.2.2) only stops on null, so walking through a
+    // missing key throws; rules run fail-open, same as in the extension.
+    expect(() => rules.getNestedKeys(obj, 'template_vars.missing.deep')).toThrow()
   })
 
   it('composes bg2csData parameters for supported hosts', () => {

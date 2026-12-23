@@ -4,6 +4,8 @@ Updates (install signed xpi-file): https://gitflic.ru/project/magnolia1234/bpc_u
 
 Post-release
 Add Historia.fr
+Fix Automobilwoche.de (ld_json_fusion)
+Fix LeFigaro.fr (fetch headers)
 Fix LesEchos.fr (investir)
 
 * v4.5.2.0 (2026-12-20)
