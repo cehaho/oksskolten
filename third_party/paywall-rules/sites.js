@@ -231,7 +231,8 @@ var defaultSites = {
   "Automobilwoche": {
     domain: "automobilwoche.de",
     allow_cookies: 1,
-    block_regex: /(\.automobilwoche\.de\/script\.js|js\.pelcro\.com\/|\.sophi\.io\/)/
+    block_regex: /\.automobilwoche\.de\/script\.js/,
+    cs_dompurify: 1
   },
   "AutoPlus.fr": {
     domain: "autoplus.fr",
@@ -3561,7 +3562,7 @@ var defaultSites = {
     domain: "piano.io",
     allow_cookies: 1,
     block_regex_general: /\/xbuilder\/experience\/execute/,
-    excluded_domains: ["piano.io", "automobilwoche.de", "frontline.thehindu.com", "japantimes.co.jp", "nacion.com", "thedispatch.com"]
+    excluded_domains: ["piano.io", "frontline.thehindu.com", "japantimes.co.jp", "nacion.com", "thedispatch.com"]
   },
   "Pico.tools": {
     domain: "pico.tools",

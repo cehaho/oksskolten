@@ -1445,7 +1445,7 @@ if (ext_chromium) {
     }
   }
 
-  var set_var_sites = ['automobilwoche.de', 'journaldemontreal.com', 'journaldequebec.com', 'lepoint.fr'].concat(grouped_sites['###_za_arena']);
+  var set_var_sites = ['journaldemontreal.com', 'journaldequebec.com', 'lepoint.fr'].concat(grouped_sites['###_za_arena']);
   function runOnTab_once_var(tab) {
     let tabId = tab.id;
     let url = tab.url;
@@ -2341,7 +2341,7 @@ function getNestedKeys(obj, key) {
   let value = obj;
   for (let i = 0; i < keys.length; i++) {
     value = value[keys[i]];
-    if (value === undefined)
+    if (value === null)
       break;
   }
   return value;

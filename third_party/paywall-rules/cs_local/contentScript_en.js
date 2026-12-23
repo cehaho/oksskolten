@@ -1319,9 +1319,6 @@ else if (matchDomain('adweek.com')) {
 }
 
 else if (matchDomain('ajc.com')) {
-  let paygate = document.querySelector('div.story-paygate_placeholder');
-  if (paygate)
-    paygate.removeAttribute('class');
   let video_blocker = document.querySelector('div.video-blocker');
   removeDOMElement(video_blocker);
   let ads = 'div.arc_ad, div.above-header-ad';
@@ -5417,7 +5414,7 @@ else if (domain = matchDomain(usa_craincomm_domains)) {
               let par_new;
               if (['header', 'text'].includes(par.type)) {
                 if (par.content) {
-                  let doc = parser.parseFromString('<p class="c-paragraph">' + DOMPurify.sanitize(par.content) + '</p>', 'text/html');
+                let doc = parser.parseFromString('<p class="c-paragraph"' + (par.type === 'header' ? ' style="font-weight: bold"' : '') + '>' + DOMPurify.sanitize(par.content) + '</p>', 'text/html');
                   par_new = doc.querySelector('p');
                 }
               } else if (par.type === 'image') {

@@ -37,10 +37,87 @@ if (matchDomain('aerztezeitung.de')) {
   }
 }
 
-else if (matchDomain('automobilwoche.de')) {
-  // plus code in contentScript_once_var.js (timing)
-  let banners = 'div#piano-paywall-container';
-  hideDOMStyle(banners);
+else if (domain = matchDomain('automobilwoche.de')) {
+  let fusion_script = document.querySelector('script#fusion-metadata');
+  if (fusion_script && fusion_script.text.includes('Fusion.globalContent=')) {
+    let paywall_sel = cs_param.paywall_sel || 'div[data-paywall-template]';
+    let paywall = document.querySelector(paywall_sel);
+    let article_sel = cs_param.article_sel || 'article.b-article-body';
+    let article = document.querySelector(article_sel);
+    if (paywall && article && dompurify_loaded) {
+      removeDOMElement(paywall);
+      document.querySelectorAll('html[style], body[style]').forEach(e => e.removeAttribute('style'));
+      let inert = document.querySelector('div#fusion-app[inert]');
+      if (inert)
+        inert.removeAttribute('inert');
+      hideDOMStyle('div[data-paywall-portal]', 2);
+      try {
+        let json = JSON.parse(fusion_script.text.split('Fusion.globalContent=')[1].split(';Fusion.')[0]);
+        if (json) {
+          article.innerHTML = '';
+          let parser = new DOMParser();
+          let pars = json.content_elements;
+          for (let par of pars) {
+            let par_new;
+            if (['header', 'text'].includes(par.type)) {
+              if (par.content) {
+                let doc = parser.parseFromString('<p class="c-paragraph"' + (par.type === 'header' ? ' style="font-weight: bold"' : '') + '>' + DOMPurify.sanitize(par.content) + '</p>', 'text/html');
+                par_new = doc.querySelector('p');
+              }
+            } else if (par.type === 'image') {
+              if (par.url) {
+                let caption_text = par.caption;
+                if (par.credits && par.credits.affiliation && par.credits.affiliation[0] && par.credits.affiliation[0].name)
+                  caption_text += ' (' + par.credits.affiliation[0].name + ')';
+                par_new = makeFigure(par.url, caption_text);
+              }
+            } else if (par.type === 'raw_html') {
+              let doc = parser.parseFromString('<div>' + DOMPurify.sanitize(parseHtmlEntities(par.content), dompurify_options) + '</div>', 'text/html');
+              par_new = doc.querySelector('div');
+            } else if (par.raw_oembed) {
+              if (par.raw_oembed._id) {
+                par_new = document.createElement('p');
+                let par_link = document.createElement('a');
+                par_link.href = par_link.innerText = par.raw_oembed._id.replace(/\/$/, '');
+                par_link.target = '_blank';
+                par_new.appendChild(par_link);
+              }
+            } else if (par.type === 'video') {
+              if (par.canonical_url) {
+                if (domain.startsWith(par.canonical_website)) {
+                  par_new = document.createElement('p');
+                  let par_link = document.createElement('a');
+                  par_link.href = par_link.innerText = 'https://www.' + domain + par.canonical_url.replace(/\/$/, '');
+                  par_link.target = '_blank';
+                  par_new.appendChild(par_link);
+                } else
+                  console.log(par);
+              }
+            } else if (par.type === 'list') {
+              if (par.items) {
+                par_new = document.createElement('ul');
+                for (let item of par.items) {
+                  let li = document.createElement('li');
+                  let doc = parser.parseFromString('<span>' + DOMPurify.sanitize(item.content) + '</span>', 'text/html');
+                  let span = doc.querySelector('span');
+                  li.appendChild(span);
+                  par_new.appendChild(li);
+                }
+              }
+            } else if (!['custom_embed'].includes(par.type)) {
+              console.log(par);
+            }
+            if (par_new)
+              article.appendChild(par_new);
+          }
+        }
+      } catch (err) {
+        console.log(err);
+      }
+    }
+  }
+  let ads = 'div[aria-label="Anzeige"]';
+  hideDOMStyle(ads);
 }
 
 else if (matchDomain(['beobachter.ch', 'handelszeitung.ch'])) {
