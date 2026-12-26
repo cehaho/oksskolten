@@ -86,3 +86,26 @@ export interface JournalOverview {
   /** Votes keyed by article id: 1 more like this, -1 less */
   feedback: Record<number, number>
 }
+
+/** Chapter key of the spoken introduction, which reads the essentials */
+export const INTRO_KEY = '_intro'
+
+export type JournalAudioStatus = 'none' | 'running' | 'done' | 'error'
+
+/** One theme of the spoken edition, cut in short segments so playback starts early */
+export interface JournalAudioChapter {
+  /** Theme id, NO_THEME_KEY or INTRO_KEY */
+  theme: string
+  /** Segments ready to play, in order */
+  segments: number
+  /** No more segments will be added */
+  done: boolean
+}
+
+export interface JournalAudio {
+  edition_id: number
+  status: JournalAudioStatus
+  /** Error message, or the code 'tts_unavailable' when Pocket TTS is not installed */
+  error: string | null
+  chapters: JournalAudioChapter[]
+}

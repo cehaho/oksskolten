@@ -128,12 +128,12 @@ function stripThinking(text: string): string {
   return text.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, '').trim()
 }
 
-interface Llm {
+export interface Llm {
   ask(prompt: string, maxTokens: number): Promise<string>
 }
 
 /** The summary task's provider and model; throws when the provider needs a key it lacks */
-function resolveLlm(): Llm {
+export function resolveLlm(): Llm {
   const providerName = getSetting('summary.provider') || TASK_DEFAULTS.summarize.provider
   const model = getSetting('summary.model') || TASK_DEFAULTS.summarize.model
   const provider = getProvider(providerName)
@@ -233,7 +233,7 @@ async function writeEssentials(sections: JournalSection[], sources: JournalSourc
 }
 
 export class JournalBusyError extends Error {
-  constructor() { super('An edition is already being generated') }
+  constructor(message = 'An edition is already being generated') { super(message) }
 }
 
 /**

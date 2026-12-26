@@ -17,6 +17,7 @@ An on-demand digest of everything that arrived since the previous edition: one s
 
 - Covered: articles created after the previous finished edition, excluding AI-filtered and rule-hidden articles (`filtered_at`), clips, and starred GitHub releases feeds (canonical `https://github.com/stars/<user>` in `rss_url` or `url`, see [86](./86_feature_github_releases.md)), which the reader follows on their own. Releases from other feeds, a single repository's `releases.atom` for instance, are covered like any article.
 - Old backlog left out: articles published more than 7 days before the period starts are skipped and left unread, since a newly added feed brings its whole history in its first fetch. Undated articles stay in.
+- Read aloud on request, with a local voice ([Listening](#listening)).
 - Not covered: scheduled generation, per-feed digests, delivery by e-mail or chat.
 
 ## Design
@@ -79,6 +80,9 @@ Migration `0021_journal.sql` (and `articles.importance` from `0022_article_impor
 | `GET /api/journal/editions` | Finished editions, newest first, without content |
 | `GET /api/journal/editions/:id` | One edition with the votes on its sources |
 | `POST /api/journal/generate` | Start an edition: `202 { id }`, `409 busy`, `422 no_articles`, `400` provider error |
+| `GET /api/journal/audio/:id` | What is ready to listen to: `{ status, error, chapters: [{ theme, segments, done }] }` |
+| `POST /api/journal/audio/:id` | Read an edition aloud or resume a reading: `202`, `404` no finished edition, `409 busy`, `400` no voice for the language or provider error |
+| `GET /api/journal/audio/:id/:chapter/:segment` | One audio segment (MP3 or WAV) |
 | `PUT /api/journal/instructions/:theme` | `{ instruction }`; empty deletes |
 | `POST /api/journal/feedback` | `{ article_id, vote: 1 \| 0 \| -1 }`; `404` for an unknown article |
 
@@ -91,6 +95,27 @@ Migration `0021_journal.sql` (and `articles.importance` from `0022_article_impor
 - Four figures: articles covered, sources cited, themes, minutes of reading (words of the written text at 200 per minute).
 - The essentials box, then one numbered section per theme: the synthesis with superscript citations that open the article; each cited source as a compact margin note (number, feed, date, title, icon buttons for more / less like this and archive in Clips) in a right-hand column level with the paragraph that cites it first, pushed down only as far as needed not to overlap the previous notes (`useMarginNotes()`), or right under the paragraph on narrow screens; one disclosure gathering the articles read but not cited, those past the limit and those judged negligible; and the theme instruction.
 - A footer recalling that the covered articles are marked read, and the unread count of the starred GitHub releases feeds left out.
+
+### Listening
+
+The Listen button plays the edition like a radio bulletin. Everything stays on the reader's machines: the summary model writes the script, and [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) speaks it on two CPU cores, without a GPU.
+
+- **Script** (`server/intelligence/journal-audio.ts`): one model call per chapter, the opening (from the essentials) then each theme with a summary. The prompt asks for spoken prose with transitions, a greeting only in the opening and a sign-off only at the end. Citations and markup are removed.
+- **Voice** (`server/lib/pocket-tts.ts`): `pocket-tts serve` is started on a free local port for the length of the job, then stopped, so its memory (1.3 GB) is only used while reading. The voice is the default one of the reader's language (`general.language`): English, French, German, Spanish, Portuguese or Italian.
+- **Early start:** each paragraph is a segment, playable as soon as it is synthesized, and the next chapter's script is written while the current one is spoken. Synthesis measured at 1.7 to 2 times playback speed on two 2.3 GHz Xeon cores, so listening at 2x can catch up with it and wait.
+- **Files:** `<data dir>/journal-audio/<edition id>/`, with a `manifest.json`. Segments are converted to MP3 when `ffmpeg` is on the PATH, and stay WAV (six times larger) otherwise. The five newest editions keep their audio. A reading cut short resumes at its first incomplete chapter. One edition is read at a time.
+- **Player** (`journal-player.tsx`, `use-journal-audio.ts`): play/pause, previous/next theme, theme picker, speed from 1x to 2x (remembered), lock screen controls. Segments are fetched with the auth header and played from object URLs, hence `media-src blob:` in the CSP. Leaving the page stops playback.
+
+Pocket TTS is optional; without it the button answers that it is not installed. To install it, as the user that runs the server:
+
+```bash
+# The PyTorch CPU index avoids several gigabytes of unused CUDA libraries
+UV_TOOL_BIN_DIR=/usr/local/bin uv tool install pocket-tts --with 'tokenizers<1' --index https://download.pytorch.org/whl/cpu
+# Downloads the voice (about 200 MB) and checks that it works
+pocket-tts generate --language french --output-path /tmp/test.wav
+```
+
+Pocket TTS 4.0.1 fails with `tokenizers` 1.x, hence the pin. If the binary is not on the service's PATH, set `POCKET_TTS_PATH`.
 
 ### Quality audit
 
