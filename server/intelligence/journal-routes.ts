@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { requireJson } from '../auth/index.js'
@@ -5,6 +6,7 @@ import { NumericIdParams, parseOrBadRequest } from '../lib/validation.js'
 import { markArticleLiked } from '../db.js'
 import type { JournalOverview } from '../../shared/journal.js'
 import { JournalBusyError, startEdition } from './journal.js'
+import { audioSegmentPath, getJournalAudio, startJournalAudio } from './journal-audio.js'
 import {
   countPendingArticles,
   failStaleEditions,
@@ -25,6 +27,12 @@ const InstructionBody = z.object({
 
 const ThemeParams = z.object({
   theme: z.string().min(1).max(64),
+})
+
+const AudioSegmentParams = z.object({
+  id: z.coerce.number().int().positive(),
+  chapter: z.coerce.number().int().min(0),
+  segment: z.coerce.number().int().min(0),
 })
 
 const FeedbackBody = z.object({
@@ -80,6 +88,44 @@ export async function journalRoutes(api: FastifyInstance): Promise<void> {
       }
       reply.status(400).send({ error: err instanceof Error ? err.message : String(err) })
     }
+  })
+
+  /** What is ready to listen to; the client polls it while the edition is being read */
+  api.get('/api/journal/audio/:id', async (request, reply) => {
+    const params = parseOrBadRequest(NumericIdParams, request.params, reply)
+    if (!params) return
+    reply.send(getJournalAudio(params.id))
+  })
+
+  /** Read an edition aloud, or resume a reading that was cut short */
+  api.post('/api/journal/audio/:id', async (request, reply) => {
+    const params = parseOrBadRequest(NumericIdParams, request.params, reply)
+    if (!params) return
+    const edition = getEdition(params.id)
+    if (edition?.status !== 'done' || !edition.content) {
+      reply.status(404).send({ error: 'Edition not found' })
+      return
+    }
+    try {
+      reply.status(202).send(startJournalAudio(edition.id, edition.content))
+    } catch (err) {
+      if (err instanceof JournalBusyError) {
+        reply.status(409).send({ error: err.message, code: 'busy' })
+        return
+      }
+      reply.status(400).send({ error: err instanceof Error ? err.message : String(err) })
+    }
+  })
+
+  api.get('/api/journal/audio/:id/:chapter/:segment', async (request, reply) => {
+    const params = parseOrBadRequest(AudioSegmentParams, request.params, reply)
+    if (!params) return
+    const file = audioSegmentPath(params.id, params.chapter, params.segment)
+    if (!file) {
+      reply.status(404).send({ error: 'Segment not found' })
+      return
+    }
+    return reply.type(file.endsWith('.mp3') ? 'audio/mpeg' : 'audio/wav').send(fs.createReadStream(file))
   })
 
   api.put('/api/journal/instructions/:theme', { preHandler: [requireJson] }, async (request, reply) => {

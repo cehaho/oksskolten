@@ -8,6 +8,7 @@ import { useI18n, type TranslateFn } from '@/i18n'
 import { Skeleton } from '@/components/ui/skeleton'
 import { articleUrlToPath, isGithubStarsFeed } from '@/lib/url'
 import { formatRelativeDate } from '@/lib/dateFormat'
+import { JournalPlayer } from '../components/journal-player'
 import { NO_THEME_KEY } from '../../../../shared/journal'
 import type {
   JournalArticleRef,
@@ -177,6 +178,14 @@ export function JournalPage() {
 
       {overview && !latest && (
         <p className="text-center text-sm text-muted py-12">{t('journal.empty')}</p>
+      )}
+
+      {edition?.status === 'done' && edition.content && (
+        <JournalPlayer
+          key={edition.id}
+          editionId={edition.id}
+          themes={edition.content.sections.map(s => ({ theme: s.theme, label: sectionLabel(s, edition.content!.sections.length, t) }))}
+        />
       )}
 
       {edition?.content && (
