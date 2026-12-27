@@ -8,7 +8,8 @@ import { RateLimitError } from './types.js'
 // ---------------------------------------------------------------------------
 
 const mockSafeFetch = vi.fn()
-vi.mock('../ssrf.js', () => ({
+vi.mock('../ssrf.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../ssrf.js')>(),
   safeFetch: (...args: unknown[]) => mockSafeFetch(...args),
 }))
 

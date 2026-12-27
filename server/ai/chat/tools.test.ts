@@ -7,6 +7,7 @@ import {
   markArticleSeen,
   createCategory,
   updateArticleContent,
+  upsertSetting,
 } from '../../db.js'
 
 // Mock fetcher AI calls
@@ -394,6 +395,27 @@ describe('translate_article', () => {
 
     const result = JSON.parse(await executeTool('translate_article', { article_id: id }))
     expect(result.error).toBe('Article is already in en')
+  })
+
+  describe('with a translation language other than the interface language', () => {
+    beforeEach(() => {
+      upsertSetting('general.language', 'en')
+      upsertSetting('translate.target_lang', 'fr')
+    })
+
+    it('stores the translation under the translation language', async () => {
+      const id = seedArticle(seedFeed().id, { full_text: 'English text', lang: 'en' })
+      const result = JSON.parse(await executeTool('translate_article', { article_id: id }))
+      expect(result.full_text_translated).toBe('モック翻訳テキスト')
+      expect(getArticleById(id)?.translated_lang).toBe('fr')
+    })
+
+    it('reuses a translation made in that language', async () => {
+      const id = seedArticle(seedFeed().id, { full_text: 'Text', lang: 'es' })
+      updateArticleContent(id, { full_text_translated: 'Texte', translated_lang: 'fr' })
+      const result = JSON.parse(await executeTool('translate_article', { article_id: id }))
+      expect(result).toEqual({ full_text_translated: 'Texte', cached: true })
+    })
   })
 })
 

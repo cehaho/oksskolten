@@ -1,4 +1,4 @@
-import { safeFetch } from './ssrf.js'
+import { safeFetch, BlockedUrlError } from './ssrf.js'
 import { fetchViaFlareSolverr } from './flaresolverr.js'
 
 export const USER_AGENT = 'Mozilla/5.0 (compatible; RSSReader/1.0)'
@@ -113,7 +113,9 @@ export async function fetchHtml(url: string, opts?: {
       headers: { 'User-Agent': USER_AGENT },
       signal: AbortSignal.timeout(timeout),
     })
-  } catch {
+  } catch (err) {
+    // Refused, possibly after a redirect: FlareSolverr would fetch what was just refused
+    if (err instanceof BlockedUrlError) throw err
     // Network-level failure (ECONNRESET, DNS, timeout, etc.) — try FlareSolverr
     const flare = await fetchViaFlareSolverr(url)
     if (!flare) throw new Error('Fetch failed and FlareSolverr unavailable')
@@ -126,7 +128,10 @@ export async function fetchHtml(url: string, opts?: {
       const retried = await safeFetch(url, {
         headers: browserHeaders(),
         signal: AbortSignal.timeout(timeout),
-      }).catch(() => null)
+      }).catch((err: unknown) => {
+        if (err instanceof BlockedUrlError) throw err
+        return null
+      })
       if (retried?.ok) {
         return {
           html: await decodeResponse(retried),

@@ -1,3 +1,4 @@
+import { assertSafeUrl, BlockedUrlError } from './ssrf.js'
 import { Semaphore } from './util.js'
 import { logger } from '../logger.js'
 
@@ -82,8 +83,14 @@ export interface FlareSolverrOptions {
   waitForSelector?: string
 }
 
+/**
+ * Fetch a page through FlareSolverr's browser. Returns null when FlareSolverr is not configured or
+ * fails, and throws BlockedUrlError when the URL is one the server itself must not fetch
+ * (see assertSafeUrl): the browser sits on the same network as the server.
+ */
 export async function fetchViaFlareSolverr(url: string, options?: FlareSolverrOptions): Promise<FlareSolverrResult | null> {
   if (!FLARESOLVERR_URL) return null
+  await assertSafeUrl(url)
 
   evictExpired()
 
@@ -120,6 +127,8 @@ async function doFetch(url: string, options?: FlareSolverrOptions): Promise<Flar
       return null
     }
     if (data.solution.status === 200 && data.solution.response) {
+      // The browser follows redirects by itself, so the final URL can only be checked afterwards
+      await assertSafeUrl(data.solution.url)
       let body = data.solution.response
       // Chromium renders XML feeds as HTML with an XML viewer —
       // extract the raw XML from the embedded source element
@@ -133,6 +142,7 @@ async function doFetch(url: string, options?: FlareSolverrOptions): Promise<Flar
     }
     return null
   } catch (err) {
+    if (err instanceof BlockedUrlError) throw err
     // Unreachable solver, wrong port, timeout: without this the caller only
     // ever saw the site's own status and had nothing to act on
     log.warn(`Solver request failed for ${url}: ${err instanceof Error ? err.message : err}`)

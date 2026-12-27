@@ -26,7 +26,7 @@ import { requireJson } from '../auth/index.js'
 import { fetchSingleFeed } from '../fetcher.js'
 import { discoverRssUrl } from './discovery.js'
 import { sweepAutoArchiveFeeds, SWEEP_LIMIT_BACKLOG } from '../fetcher/article-images.js'
-import { resolveFeedSource, type ResolveEvent, type ResolveStage } from './resolve.js'
+import { resolveFeedSource, type ResolveEvent, type ResolveStage, type ResolvedSource } from './resolve.js'
 import { parseOpml, generateOpml } from './opml.js'
 import { categoryRoutes } from './categories-routes.js'
 import { NumericIdParams, parseOrBadRequest } from '../lib/validation.js'
@@ -366,9 +366,17 @@ export async function feedRoutes(api: FastifyInstance): Promise<void> {
       // send these straight through generic discovery, which correctly finds
       // nothing on e.g. a GitHub stars page and then overwrites rss_url with
       // that nothing — permanently breaking an otherwise-working feed.
-      const resolved = await resolveFeedSource(feed.url, {
-        onEvent: (event) => translateRedetectResolveEvent(sse.send, event),
-      })
+      let resolved: ResolvedSource
+      try {
+        resolved = await resolveFeedSource(feed.url, {
+          onEvent: (event) => translateRedetectResolveEvent(sse.send, event),
+        })
+      } catch (err) {
+        // Stop here, so that the feed keeps its URLs
+        sse.send({ type: 'error', error: err instanceof Error ? err.message : 'Unknown error' })
+        sse.end()
+        return
+      }
       const rssUrl = resolved.rssUrl
       const rssBridgeUrl = resolved.rssBridgeUrl
 

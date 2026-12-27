@@ -1,3 +1,4 @@
+import { BlockedUrlError } from '../fetcher/ssrf.js'
 import { discoverRssUrl } from './discovery.js'
 import { queryRssBridge, inferCssSelectorBridge } from './rss-bridge.js'
 import { resolveSocialSearchFeed } from './sources/social-search.js'
@@ -109,8 +110,10 @@ export async function resolveFeedSource(
     title = result.title
     usedFlareSolverr = result.usedFlareSolverr
     emit({ stage: 'rss-discovery', status: 'done', found: !!rssUrl })
-  } catch {
+  } catch (err) {
     emit({ stage: 'rss-discovery', status: 'done', found: false })
+    // The next steps would hand the refused URL to RSS Bridge
+    if (err instanceof BlockedUrlError) throw err
   }
 
   if (rssUrl) {

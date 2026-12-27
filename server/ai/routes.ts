@@ -11,13 +11,8 @@ import { requireJson } from '../auth/index.js'
 import { summarizeArticle, translateArticle, streamSummarizeArticle, streamTranslateArticle } from './tasks.js'
 import type { AiTextResult } from './tasks.js'
 import { translateArticleTitle } from './queue.js'
-import { getSetting } from '../db/settings.js'
-import { DEFAULT_LANGUAGE } from '../../shared/lang.js'
+import { getTranslateTargetLang } from './translate-lang.js'
 import { NumericIdParams } from '../lib/validation.js'
-
-export function getTranslateTargetLang(): string {
-  return getSetting('translate.target_lang') || getSetting('general.language') || DEFAULT_LANGUAGE
-}
 
 const StreamQuery = z.object({ stream: z.string().optional() })
 

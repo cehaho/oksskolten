@@ -6,7 +6,8 @@ import { discoverRssUrl } from './discovery.js'
 // ---------------------------------------------------------------------------
 
 const mockSafeFetch = vi.fn()
-vi.mock('../fetcher/ssrf.js', () => ({
+vi.mock('../fetcher/ssrf.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../fetcher/ssrf.js')>(),
   safeFetch: (...args: unknown[]) => mockSafeFetch(...args),
 }))
 
@@ -130,13 +131,10 @@ describe('discoverRssUrl', () => {
     // Page has no feed link
     mockSafeFetch.mockResolvedValueOnce(mockResponse(HTML_NO_FEED, true, 200, 'text/html'))
 
-    const globalFetch = vi.fn()
     // Probe /feed → 404, /feed.xml → 200 with xml content-type
-    globalFetch
+    mockSafeFetch
       .mockResolvedValueOnce(mockResponse('', false, 404))  // HEAD /feed
       .mockResolvedValueOnce(mockResponse('', true, 200, 'application/xml'))  // HEAD /feed.xml
-
-    vi.stubGlobal('fetch', globalFetch)
 
     // Feed title fetch
     mockSafeFetch.mockResolvedValueOnce(mockResponse(RSS_XML))
@@ -149,30 +147,26 @@ describe('discoverRssUrl', () => {
   it('retries with GET on 405 during path probing', async () => {
     mockSafeFetch.mockResolvedValueOnce(mockResponse(HTML_NO_FEED, true, 200, 'text/html'))
 
-    const globalFetch = vi.fn()
     // HEAD /feed → 405, GET /feed → 200 xml
-    globalFetch
+    mockSafeFetch
       .mockResolvedValueOnce(mockResponse('', false, 405))  // HEAD
       .mockResolvedValueOnce(mockResponse('', true, 200, 'application/xml'))  // GET fallback
-
-    vi.stubGlobal('fetch', globalFetch)
 
     mockSafeFetch.mockResolvedValueOnce(mockResponse(RSS_XML))
 
     const result = await discoverRssUrl('https://example.com')
 
     expect(result.rssUrl).toBe('https://example.com/feed')
-    expect(globalFetch).toHaveBeenCalledTimes(2)
-    expect(globalFetch.mock.calls[0][1].method).toBe('HEAD')
-    expect(globalFetch.mock.calls[1][1].method).toBe('GET')
+    // page, HEAD, GET, feed title
+    expect(mockSafeFetch).toHaveBeenCalledTimes(4)
+    expect(mockSafeFetch.mock.calls[1][1].method).toBe('HEAD')
+    expect(mockSafeFetch.mock.calls[2][1].method).toBe('GET')
   })
 
   it('returns null rssUrl when nothing found', async () => {
     mockSafeFetch.mockResolvedValueOnce(mockResponse(HTML_NO_FEED, true, 200, 'text/html'))
 
-    const globalFetch = vi.fn().mockResolvedValue(mockResponse('', false, 404))
-    vi.stubGlobal('fetch', globalFetch)
-
+    mockSafeFetch.mockResolvedValue(mockResponse('', false, 404))
     const result = await discoverRssUrl('https://example.com')
 
     expect(result.rssUrl).toBeNull()
@@ -181,9 +175,7 @@ describe('discoverRssUrl', () => {
 
   it('returns page title even when feed discovery fails', async () => {
     mockSafeFetch.mockResolvedValueOnce(mockResponse(HTML_NO_FEED, true, 200, 'text/html'))
-    const globalFetch = vi.fn().mockResolvedValue(mockResponse('', false, 404))
-    vi.stubGlobal('fetch', globalFetch)
-
+    mockSafeFetch.mockResolvedValue(mockResponse('', false, 404))
     const result = await discoverRssUrl('https://example.com')
 
     expect(result.title).toBe('No Feed')
@@ -192,9 +184,7 @@ describe('discoverRssUrl', () => {
   it('handles page fetch failure gracefully', async () => {
     mockSafeFetch.mockRejectedValueOnce(new Error('network error'))
 
-    const globalFetch = vi.fn().mockResolvedValue(mockResponse('', false, 404))
-    vi.stubGlobal('fetch', globalFetch)
-
+    mockSafeFetch.mockResolvedValue(mockResponse('', false, 404))
     const result = await discoverRssUrl('https://example.com')
 
     // Falls through to path probing
@@ -204,11 +194,8 @@ describe('discoverRssUrl', () => {
   it('ignores non-xml content-types during path probing', async () => {
     mockSafeFetch.mockResolvedValueOnce(mockResponse(HTML_NO_FEED, true, 200, 'text/html'))
 
-    const globalFetch = vi.fn()
     // All probes return 200 but with text/html content-type
-    globalFetch.mockResolvedValue(mockResponse('', true, 200, 'text/html'))
-    vi.stubGlobal('fetch', globalFetch)
-
+    mockSafeFetch.mockResolvedValue(mockResponse('', true, 200, 'text/html'))
     const result = await discoverRssUrl('https://example.com')
 
     expect(result.rssUrl).toBeNull()

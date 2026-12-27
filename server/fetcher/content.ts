@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom'
 import { fetchHtml, DEFAULT_TIMEOUT } from './http.js'
 import { resolveGoogleNewsUrl, isGoogleNewsUrl } from './google-news.js'
 import { fetchViaFlareSolverr } from './flaresolverr.js'
+import { BlockedUrlError } from './ssrf.js'
 import { findEmbeddedContentUrl, type EmbeddedContent } from './embedded-content.js'
 import { fetchRedditPostContent } from './reddit.js'
 import { applyPaywallRules } from './paywall/index.js'
@@ -269,6 +270,10 @@ export async function fetchFullText(url: string, options?: FetchFullTextOptions)
   if (!requiresJsChallenge) {
     const flare = await fetchViaFlareSolverr(articleUrl, {
       waitForSelector: 'article, main, [role="main"], .post-content, .entry-content',
+    }).catch((err: unknown) => {
+      // The browser was redirected to a private URL: keep what the direct fetch gave
+      if (err instanceof BlockedUrlError) return null
+      throw err
     })
     if (flare) {
       const flareBypassed = await applyPaywallRules(articleUrl, flare.body)

@@ -32,6 +32,10 @@ function openDb(dbUrl: string) {
     : new Database(dbUrl)
   if (!remote) {
     instance.pragma('journal_mode = WAL')
+    // Other processes can write to the same file. Without busy_timeout a write
+    // that meets another writer's transaction throws SQLITE_BUSY at once
+    // instead of waiting for the lock.
+    instance.pragma('busy_timeout = 5000')
   }
   instance.pragma('foreign_keys = ON')
   // Limit SQLite internal heap growth to prevent native memory accumulation.
