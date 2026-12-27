@@ -1,12 +1,27 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { setupTestDb } from '../__tests__/helpers/testDb.js'
-import { bindNamedParams, runNamed, getNamed, allNamed, getDb, runMigrations } from './connection.js'
+import { bindNamedParams, runNamed, getNamed, allNamed, getDb, runMigrations, _resetDb } from './connection.js'
 import { createFeed } from './feeds.js'
 
 beforeEach(() => {
   setupTestDb()
+})
+
+describe('openDb for a local file', () => {
+  it('waits for a busy database', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oksskolten-db-'))
+    try {
+      _resetDb(`file:${path.join(dir, 'rss.db')}`)
+      const row = getDb().prepare('PRAGMA busy_timeout').get() as Record<string, unknown>
+      expect(Object.values(row)[0]).toBe(5000)
+    } finally {
+      setupTestDb()
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
 
 // --- bindNamedParams ---

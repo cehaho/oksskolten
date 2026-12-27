@@ -91,6 +91,7 @@ All containers are connected via an `internal` bridge network. No ports are expo
 | `PORT` | Server port | | Default `3000` |
 | `RSS_BRIDGE_URL` | RSS Bridge URL | | e.g. `http://rss-bridge:80`. Bridge feature disabled if not set |
 | `FLARESOLVERR_URL` | FlareSolverr URL | | e.g. `http://flaresolverr:8191`. Bot auth bypass disabled if not set |
+| `ALLOW_PRIVATE_URLS` | `1` to allow feeds and pages on private addresses | | Refused by default, directly and through FlareSolverr. The services set by the variables above are not affected |
 | `AUTH_DISABLED` | `1` to skip auth | | Only effective when `NODE_ENV=development` |
 | `FLARESOLVERR_CONCURRENCY` | Max concurrent FlareSolverr requests | | Unlimited if not set |
 | `FETCH_CONCURRENCY` | Article fetch concurrency (semaphore) | | Default `5` |

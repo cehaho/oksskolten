@@ -3,6 +3,7 @@ import { setupTestDb } from '../__tests__/helpers/testDb.js'
 import { buildApp } from '../__tests__/helpers/buildApp.js'
 import { createFeed, getFeedById, updateFeedCacheHeaders, updateFeedError } from '../db.js'
 import type { FastifyInstance } from 'fastify'
+import { BlockedUrlError } from '../fetcher/ssrf.js'
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -471,6 +472,21 @@ describe('POST /api/feeds/:id/re-detect', () => {
     const done = events.find(e => e.type === 'done')
     expect(done?.rss_url).toBeNull()
     expect(done?.rss_bridge_url).toBe('https://bridge.example.com/css')
+  })
+
+  it('keeps the feed as it is and reports a refused URL', async () => {
+    const feed = seedFeed()
+    mockDiscoverRssUrl.mockRejectedValue(new BlockedUrlError('private IP 192.168.1.1'))
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/feeds/${feed.id}/re-detect`,
+    })
+
+    const events = parseSSE(res.body)
+    expect(events.at(-1)).toEqual({ type: 'error', error: 'Blocked URL: private IP 192.168.1.1' })
+    expect(mockQueryRssBridge).not.toHaveBeenCalled()
+    expect(getFeedById(feed.id)?.rss_url).toBe(feed.rss_url)
   })
 
   it('returns 404 for non-existent feed', async () => {

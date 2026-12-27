@@ -1,5 +1,6 @@
 import { JSDOM } from 'jsdom'
 import { fetchHtml, USER_AGENT, DISCOVERY_TIMEOUT, PROBE_TIMEOUT } from '../fetcher/http.js'
+import { safeFetch, BlockedUrlError } from '../fetcher/ssrf.js'
 import { fetchViaFlareSolverr } from '../fetcher/flaresolverr.js'
 import { parseRssXml, feedText } from '../fetcher/rss/parse.js'
 
@@ -76,7 +77,9 @@ export async function discoverRssUrl(blogUrl: string, callbacks?: DiscoverCallba
     }
 
     if (result.usedFlareSolverr) callbacks?.onFlareSolverr?.('done', !!rssUrl)
-  } catch {
+  } catch (err) {
+    // A refused URL has nothing to probe, and the caller should say why
+    if (err instanceof BlockedUrlError) throw err
     // Page fetch failed, continue to path probing
   }
 
@@ -96,15 +99,16 @@ export async function discoverRssUrl(blogUrl: string, callbacks?: DiscoverCallba
       if (!seen.has(fromPage)) { seen.add(fromPage); probeUrls.push(fromPage) }
     }
 
+    const refused = new Set<string>()
     for (const candidateUrl of probeUrls) {
       try {
-        let probeRes = await fetch(candidateUrl, {
+        let probeRes = await safeFetch(candidateUrl, {
           method: 'HEAD',
           headers: { 'User-Agent': USER_AGENT },
           signal: AbortSignal.timeout(PROBE_TIMEOUT),
         })
         if (!probeRes.ok && probeRes.status === 405) {
-          probeRes = await fetch(candidateUrl, {
+          probeRes = await safeFetch(candidateUrl, {
             method: 'GET',
             headers: { 'User-Agent': USER_AGENT },
             signal: AbortSignal.timeout(PROBE_TIMEOUT),
@@ -117,7 +121,8 @@ export async function discoverRssUrl(blogUrl: string, callbacks?: DiscoverCallba
             break
           }
         }
-      } catch {
+      } catch (err) {
+        if (err instanceof BlockedUrlError) refused.add(candidateUrl)
         // Probe failed, try next
       }
     }
@@ -131,6 +136,7 @@ export async function discoverRssUrl(blogUrl: string, callbacks?: DiscoverCallba
       const topCandidates = ['rss.xml', 'feed.xml', 'atom.xml']
       for (const name of topCandidates) {
         const candidateUrl = new URL(name, pageBase).toString()
+        if (refused.has(candidateUrl)) continue
         try {
           const flare = await fetchViaFlareSolverr(candidateUrl)
           if (!flare) continue

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { assertSafeUrl, safeFetch } from './ssrf.js'
 
 // Mock dns lookup
@@ -11,7 +11,11 @@ vi.stubGlobal('fetch', mockFetch)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockLookup.mockResolvedValue({ address: '93.184.216.34', family: 4 })
+  mockLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }])
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 
 // ---------------------------------------------------------------------------
@@ -87,14 +91,14 @@ describe('assertSafeUrl', () => {
 
   describe('DNS resolution checks', () => {
     it('blocks hostname resolving to private IP', async () => {
-      mockLookup.mockResolvedValue({ address: '127.0.0.1', family: 4 })
+      mockLookup.mockResolvedValue([{ address: '127.0.0.1', family: 4 }])
       await expect(assertSafeUrl('http://evil.com')).rejects.toThrow(
         'resolves to private IP',
       )
     })
 
     it('allows hostname resolving to public IP', async () => {
-      mockLookup.mockResolvedValue({ address: '93.184.216.34', family: 4 })
+      mockLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }])
       await expect(assertSafeUrl('http://example.com')).resolves.toBeUndefined()
     })
 
@@ -117,6 +121,86 @@ describe('assertSafeUrl', () => {
       await expect(assertSafeUrl('http://172.32.0.1')).resolves.toBeUndefined()
     })
   })
+
+  describe('address ranges', () => {
+    // Every notation that carries an IPv4 address inside an IPv6 one
+    const embeddings: [string, (ip: string) => string][] = [
+      ['IPv4-mapped', ip => `::ffff:${ip}`],
+      ['IPv4-compatible', ip => `::${ip}`],
+      ['IPv4-translated', ip => `::ffff:0:${ip}`],
+      ['NAT64', ip => `64:ff9b::${ip}`],
+      ['6to4', ip => {
+        const [a, b, c, d] = ip.split('.').map(Number)
+        return `2002:${(a * 256 + b).toString(16)}:${(c * 256 + d).toString(16)}::1`
+      }],
+    ]
+
+    it.each(embeddings)('judges %s addresses by the IPv4 address inside', async (_name, embed) => {
+      for (const ip of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.10', '169.254.1.1', '0.0.0.0']) {
+        await expect(assertSafeUrl(`http://[${embed(ip)}]/`), ip).rejects.toThrow('private IP')
+        mockLookup.mockResolvedValue([{ address: embed(ip), family: 6 }])
+        await expect(assertSafeUrl('http://example.com'), ip).rejects.toThrow('resolves to private IP')
+      }
+      for (const ip of ['93.184.216.34', '172.15.0.1', '172.32.0.1', '192.169.0.1']) {
+        await expect(assertSafeUrl(`http://[${embed(ip)}]/`), ip).resolves.toBeUndefined()
+      }
+    })
+
+    it.each(['[::]', '[fd12::1]', '[fe90::1]', '[febf::1]', '0.1.2.3'])('blocks %s', async (host) => {
+      await expect(assertSafeUrl(`http://${host}/`)).rejects.toThrow('private IP')
+    })
+
+    it.each(['[2606:4700::1111]', '[fec0::1]', '100.64.0.1', '1.0.0.1'])('allows %s', async (host) => {
+      await expect(assertSafeUrl(`http://${host}/`)).resolves.toBeUndefined()
+    })
+
+    it('blocks a resolved address that has a zone', async () => {
+      mockLookup.mockResolvedValue([{ address: 'fe80::1%en0', family: 6 }])
+      await expect(assertSafeUrl('http://example.com')).rejects.toThrow('resolves to private IP')
+    })
+
+    it('checks every address a hostname resolves to', async () => {
+      mockLookup.mockResolvedValue([
+        { address: '93.184.216.34', family: 4 },
+        { address: '192.168.1.10', family: 4 },
+      ])
+      await expect(assertSafeUrl('http://example.com')).rejects.toThrow('resolves to private IP 192.168.1.10')
+      expect(mockLookup).toHaveBeenCalledWith('example.com', { all: true })
+    })
+  })
+
+  describe('ALLOW_PRIVATE_URLS', () => {
+    it.each(['1', 'true'])('allows private IP literals when set to %s', async (value) => {
+      vi.stubEnv('ALLOW_PRIVATE_URLS', value)
+      await expect(assertSafeUrl('http://192.168.1.1')).resolves.toBeUndefined()
+      await expect(assertSafeUrl('http://[::1]')).resolves.toBeUndefined()
+    })
+
+    it.each(['1', 'true'])('allows private hostnames when set to %s', async (value) => {
+      vi.stubEnv('ALLOW_PRIVATE_URLS', value)
+      await expect(assertSafeUrl('http://localhost')).resolves.toBeUndefined()
+      await expect(assertSafeUrl('http://service.internal')).resolves.toBeUndefined()
+    })
+
+    it.each(['1', 'true'])('allows hostnames that resolve to private IPs when set to %s', async (value) => {
+      vi.stubEnv('ALLOW_PRIVATE_URLS', value)
+      mockLookup.mockResolvedValue([{ address: '192.168.20.143', family: 4 }])
+      await expect(assertSafeUrl('http://rsshub.example')).resolves.toBeUndefined()
+      expect(mockLookup).not.toHaveBeenCalled()
+    })
+
+    it('still blocks non-http protocols', async () => {
+      vi.stubEnv('ALLOW_PRIVATE_URLS', '1')
+      await expect(assertSafeUrl('file:///etc/passwd')).rejects.toThrow('disallowed protocol')
+      await expect(assertSafeUrl('ftp://127.0.0.1')).rejects.toThrow('disallowed protocol')
+    })
+
+    it.each(['0', 'false', 'yes'])('keeps blocking private URLs when set to %s', async (value) => {
+      vi.stubEnv('ALLOW_PRIVATE_URLS', value)
+      await expect(assertSafeUrl('http://192.168.1.1')).rejects.toThrow('private IP')
+      await expect(assertSafeUrl('http://localhost')).rejects.toThrow('private hostname')
+    })
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -132,6 +216,17 @@ describe('safeFetch', () => {
   it('rejects private URL without calling fetch', async () => {
     await expect(safeFetch('http://127.0.0.1')).rejects.toThrow('private IP')
     expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('fetches private URLs when ALLOW_PRIVATE_URLS is set', async () => {
+    vi.stubEnv('ALLOW_PRIVATE_URLS', '1')
+    mockFetch.mockResolvedValue(new Response('ok', { status: 200 }))
+    const res = await safeFetch('http://127.0.0.1')
+    expect(res.status).toBe(200)
+    expect(mockFetch).toHaveBeenCalledWith(
+      'http://127.0.0.1',
+      expect.objectContaining({ redirect: 'manual' }),
+    )
   })
 
   it('follows safe redirects', async () => {
